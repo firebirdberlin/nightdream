@@ -42,6 +42,11 @@ public class SnowOverlayView extends View {
     private boolean isSnowEnabled = false;
     private boolean isPausedByPowerSetting = false;
     private boolean isNightModeDimmed = false;
+    private float speedMultiplier = 1.0f;
+
+    public void setSpeedMultiplier(float multiplier) {
+        this.speedMultiplier = multiplier;
+    }
 
     private static class Snowflake {
         float x, y;
@@ -142,9 +147,9 @@ public class SnowOverlayView extends View {
             canvas.drawCircle(flake.x, flake.y, flake.radius, paint);
 
             if (!isPausedByPowerSetting) {
-                flake.y += flake.speedY;
-                flake.swayAngle += flake.swaySpeed;
-                flake.x += (float) Math.sin(flake.swayAngle) * 0.8f + flake.speedX;
+                flake.y += flake.speedY * speedMultiplier;
+                flake.swayAngle += flake.swaySpeed * speedMultiplier;
+                flake.x += ((float) Math.sin(flake.swayAngle) * 0.8f + flake.speedX) * speedMultiplier;
 
                 if (flake.y > height + 10 || flake.x < -20 || flake.x > width + 20) {
                     Snowflake newFlake = createRandomSnowflake(width, height, false);

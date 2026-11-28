@@ -47,6 +47,11 @@ public class PulsingStarsOverlayView extends View {
     private float maxYRatio = 0.75f;
     private float starSizeScale = 1.0f;
     private int numStars = NUM_STARS;
+    private float speedMultiplier = 1.0f;
+
+    public void setSpeedMultiplier(float multiplier) {
+        this.speedMultiplier = multiplier;
+    }
 
     private static class Star {
         float x, y;
@@ -165,7 +170,7 @@ public class PulsingStarsOverlayView extends View {
             drawSparkleStar(canvas, star.x, star.y, star.radius, paint);
 
             if (!isPausedByPowerSetting) {
-                star.pulseAngle += star.pulseSpeed;
+                star.pulseAngle += star.pulseSpeed * speedMultiplier;
             }
         }
 

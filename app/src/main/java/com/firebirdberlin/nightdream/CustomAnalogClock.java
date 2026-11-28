@@ -95,7 +95,7 @@ public class CustomAnalogClock extends View {
     float centerY = 0.f;
     int radius = 0;
 
-    AnalogClockConfig config;
+    AnalogClockConfig config = new AnalogClockConfig();
 
     private Handler handler;
     private Runnable update = new Runnable() {

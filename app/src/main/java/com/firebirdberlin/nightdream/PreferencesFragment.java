@@ -73,6 +73,7 @@ import com.firebirdberlin.nightdream.services.ImageCopyService;
 import com.firebirdberlin.nightdream.services.ScreenWatcherService;
 import com.firebirdberlin.nightdream.ui.ClockLayout;
 import com.firebirdberlin.nightdream.ui.ClockLayoutPreviewPreference;
+import com.firebirdberlin.nightdream.ui.ThemePreviewPreference;
 import com.firebirdberlin.nightdream.util.DevicePolicyWrapper;
 import com.firebirdberlin.nightdream.viewmodels.RSSViewModel;
 import com.firebirdberlin.nightdream.widget.ClockWidgetProvider;
@@ -1406,6 +1407,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     }
 
     private void setupThemeControls() {
+        ThemePreviewPreference previewPref = findPreference("themePreview");
         ListPreference activeThemePref = findPreference("activeThemePreset");
         Preference resetPref = findPreference("reset_theme_defaults");
         SwitchPreferenceCompat animEnabledPref = findPreference("theme_animation_enabled");
@@ -1421,6 +1423,31 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         enablePreference("theme_animation_enabled", isEligible);
         enablePreference("theme_particle_effect", isEligible);
         enablePreference("theme_animation_only_charging", isEligible);
+
+        if (previewPref != null) {
+            String activeId = ThemePresetManager.getActivePresetId(mContext);
+            previewPref.setIsUserEligible(isEligible);
+            previewPref.setSelectedThemeId(activeId);
+            previewPref.setOnUpgradeClickListener(() -> {
+                if (isAdded() && getActivity() instanceof PreferencesActivity) {
+                    ((PreferencesActivity) getActivity()).showSubscriptionDialog();
+                }
+            });
+            previewPref.setOnApplyThemeListener(themeId -> {
+                SharedPreferences preferences = getPreferenceManager().getSharedPreferences();
+                if (preferences != null) {
+                    preferences.unregisterOnSharedPreferenceChangeListener(prefChangedListener);
+                }
+                ThemePresetManager.switchTheme(mContext, themeId);
+                setupThemeControls();
+                if (preferences != null) {
+                    preferences.registerOnSharedPreferenceChangeListener(prefChangedListener);
+                }
+                if (getView() != null) {
+                    Snackbar.make(getView(), R.string.theme_updated, Snackbar.LENGTH_SHORT).show();
+                }
+            });
+        }
 
         if (animEnabledPref != null) {
             animEnabledPref.setChecked(prefs.getBoolean("theme_animation_enabled", false));
