@@ -1690,6 +1690,18 @@ public class NightDreamUI {
         removeCallbacks(hideAlarmClock);
         handler.postDelayed(hideAlarmClock, 20000);
         controlsVisible = true;
+        setAlpha(menuIcon, 1.f, 250);
+        if (locked && settings.shallShowUnlockHint()) {
+            if (unlockHint.getVisibility() != View.VISIBLE) {
+                unlockHint.setVisibility(View.VISIBLE);
+                updateUnlockHintPosition();
+            }
+            setAlpha(unlockHint, 1.f, 250);
+            settings.updateLastUnlockHintShownTime();
+        }
+        setAlpha(notificationStatusBar, 1.f, 250);
+        setAlpha(batteryIconView, 1.f, 250);
+        setAlpha(bottomPanelLayout, 1.f, 250);
         setupAlarmClock();
         if (AlarmHandlerService.alarmIsRunning()) {
             blinkIfLocked();
@@ -1963,20 +1975,8 @@ public class NightDreamUI {
         lastTouchTime = System.currentTimeMillis();
 
         if (locked) {
-            handler.removeCallbacks(hideAlarmClock);
-            setAlpha(menuIcon, 1.f, 250);
-            if (settings.shallShowUnlockHint()) {
-                if (unlockHint.getVisibility() != View.VISIBLE) {
-                    unlockHint.setVisibility(View.VISIBLE);
-                    updateUnlockHintPosition();
-                }
-                setAlpha(unlockHint, 1.f, 250);
-                settings.updateLastUnlockHintShownTime();
-            }
-            setAlpha(notificationStatusBar, 1.f, 250);
-            setAlpha(batteryIconView, 1.f, 250);
-            setAlpha(bottomPanelLayout, 1.f, 250);
-            controlsVisible = true;
+            showAlarmClock();
+            removeCallbacks(hideAlarmClock);
             handler.postDelayed(hideAlarmClock, 5000);
 
             // allow to snooze alarms in locked mode
