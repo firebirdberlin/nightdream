@@ -24,7 +24,6 @@ import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -53,7 +52,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.GestureDetector;
-import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.ScaleGestureDetector.OnScaleGestureListener;
@@ -79,10 +77,10 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
 import com.firebirdberlin.nightdream.Config;
-import com.firebirdberlin.nightdream.MNotificationListener;
-import com.firebirdberlin.nightdream.ui.background.BackgroundBurnInProtectionHelper;
 import com.firebirdberlin.nightdream.Graphics;
 import com.firebirdberlin.nightdream.LightSensorEventListener;
+import com.firebirdberlin.nightdream.MAudioManager;
+import com.firebirdberlin.nightdream.MNotificationListener;
 import com.firebirdberlin.nightdream.R;
 import com.firebirdberlin.nightdream.Settings;
 import com.firebirdberlin.nightdream.Utility;
@@ -93,13 +91,14 @@ import com.firebirdberlin.nightdream.events.OnLightSensorValueTimeout;
 import com.firebirdberlin.nightdream.events.OnNewLightSensorValue;
 import com.firebirdberlin.nightdream.events.OnRadioStreamStarted;
 import com.firebirdberlin.nightdream.events.OnRadioStreamStopped;
-import com.firebirdberlin.nightdream.MAudioManager;
 import com.firebirdberlin.nightdream.models.ParticleEffect;
 import com.firebirdberlin.nightdream.models.ThemePreset;
 import com.firebirdberlin.nightdream.repositories.ThemePresetManager;
+import com.firebirdberlin.nightdream.repositories.VibrationHandler;
 import com.firebirdberlin.nightdream.services.AlarmHandlerService;
 import com.firebirdberlin.nightdream.services.AlarmService;
 import com.firebirdberlin.nightdream.services.RadioStreamService;
+import com.firebirdberlin.nightdream.ui.background.BackgroundBurnInProtectionHelper;
 import com.firebirdberlin.nightdream.ui.background.ImageViewExtended;
 import com.firebirdberlin.nightdream.ui.background.PulsingStarsOverlayView;
 import com.firebirdberlin.nightdream.ui.background.SnowOverlayView;
@@ -355,7 +354,8 @@ public class NightDreamUI {
                 super.onLongPress(e);
                 Log.i(TAG, "onShowPress");
                 if (isInsideClockLayout(e)) {
-                    clockLayout.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                    VibrationHandler vibrationHandler = new VibrationHandler(mContext);
+                    vibrationHandler.startOneShotVibration(50);
                     clockLayout_xDelta = e.getRawX() - clockLayout.getX();
                     clockLayout_yDelta = e.getRawY() - clockLayout.getY();
                     enableMoveClock();
@@ -555,7 +555,8 @@ public class NightDreamUI {
                 sidePanelRight.closeMenu();
             }
             if (Utility.hasPermission(mContext, Manifest.permission.VIBRATE)) {
-                v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                VibrationHandler vibrationHandler = new VibrationHandler(mContext);
+                vibrationHandler.startOneShotVibration(50);
             } else {
                 Log.w(TAG, "PERMISSION VIBRATE is missing");
             }

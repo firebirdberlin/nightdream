@@ -18,6 +18,7 @@
 
 package com.firebirdberlin.nightdream.ui;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
@@ -34,6 +35,7 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -55,6 +57,7 @@ import com.firebirdberlin.nightdream.events.AppEventBus;
 import com.firebirdberlin.nightdream.events.OnAlarmStarted;
 import com.firebirdberlin.nightdream.events.OnAlarmStopped;
 import com.firebirdberlin.nightdream.models.SimpleTime;
+import com.firebirdberlin.nightdream.repositories.VibrationHandler;
 import com.firebirdberlin.nightdream.services.AlarmHandlerService;
 import com.firebirdberlin.nightdream.services.RadioStreamService;
 import com.firebirdberlin.nightdream.services.SqliteIntentService;
@@ -464,11 +467,11 @@ public class AlarmClockView extends View {
                     float threshold = actualSliderWidth / 4;
                     if (totalSwipe < -threshold) {
                         snooze();
-                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        performHapticFeedbackLongPress();
                     } else if (totalSwipe > threshold) {
                         stopAlarm();
                         postAlarmTime();
-                        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        performHapticFeedbackLongPress();
                     }
                     isSliding = false;
                     sliderHandleX = -1;
@@ -478,6 +481,21 @@ public class AlarmClockView extends View {
                 break;
         }
         return false;
+    }
+
+    private void performHapticFeedbackLongPress() {
+        boolean performed;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            performed = performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        } else {
+            @SuppressWarnings("deprecation")
+            int flags = HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING;
+            performed = performHapticFeedback(HapticFeedbackConstants.LONG_PRESS, flags);
+        }
+        if (!performed && Utility.hasPermission(getContext(), Manifest.permission.VIBRATE)) {
+            VibrationHandler vibrationHandler = new VibrationHandler(getContext());
+            vibrationHandler.startOneShotVibration(50);
+        }
     }
 
     private void XYtotime(float touchX, float touchY) {
