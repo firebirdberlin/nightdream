@@ -67,6 +67,7 @@ public class Ticker extends FrameLayout {
     private final TickerAnimationController animationController;
     private final TickerTouchHandler touchHandler;
     private BroadcastReceiver powerSaveReceiver;
+    private boolean locked = false;
 
     public Ticker(Context context) {
         super(context);
@@ -262,9 +263,26 @@ public class Ticker extends FrameLayout {
         }
     }
 
+    public boolean isLocked() {
+        return locked;
+    }
+
+    public void setLocked(boolean locked) {
+        this.locked = locked;
+        if (locked && touchHandler != null) {
+            if (touchHandler.isDragging()) {
+                resumeFromDrag();
+            }
+            touchHandler.reset();
+        }
+    }
+
     @Override
     @SuppressLint("ClickableViewAccessibility")
     public boolean onTouchEvent(MotionEvent event) {
+        if (locked) {
+            return false;
+        }
         int action = event.getActionMasked();
         switch (action) {
             case MotionEvent.ACTION_DOWN:

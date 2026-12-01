@@ -336,6 +336,7 @@ public class BottomPanelLayout extends FrameLayout {
         Log.d(TAG, "showTickerView()");
 
         if (tickerLayout != null && tickerLayout.getParent() == this) {
+            tickerLayout.setLocked(locked);
             show();
             return;
         }
@@ -343,6 +344,7 @@ public class BottomPanelLayout extends FrameLayout {
         if (tickerLayout != null) {
             removeAllViews();
             addView(tickerLayout);
+            tickerLayout.setLocked(locked);
             show();
             return;
         }
@@ -350,6 +352,7 @@ public class BottomPanelLayout extends FrameLayout {
         clearViews();
 
         tickerLayout = new Ticker(context);
+        tickerLayout.setLocked(locked);
 
         setPadding(paddingHorizontal, 0, paddingHorizontal, 0);
         addView(tickerLayout);
@@ -377,6 +380,7 @@ public class BottomPanelLayout extends FrameLayout {
         this.locked = locked;
         view.setLocked(locked);
         if (webRadioLayout != null) webRadioLayout.setLocked(locked);
+        if (tickerLayout != null) tickerLayout.setLocked(locked);
     }
 
     public AlarmClock getAlarmClock() {
