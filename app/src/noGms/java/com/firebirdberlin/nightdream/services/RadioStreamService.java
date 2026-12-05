@@ -461,6 +461,16 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         streamURL = "";
         iconRadio = BitmapFactory.decodeResource(getResources(), R.drawable.ic_radio);
 
+        if (!Utility.hasNetworkConnection(this)) {
+            Log.w(TAG, "No network connection available.");
+            if (alarmIsRunning) {
+                startFallbackAlarm();
+            }
+            Toast.makeText(this, getString(R.string.radio_stream_failure), Toast.LENGTH_SHORT).show();
+            stopSelf();
+            return;
+        }
+
         if (radioStationIndex > -1) {
             FavoriteRadioStations stations = settings.getFavoriteRadioStations();
             if (stations != null) {
