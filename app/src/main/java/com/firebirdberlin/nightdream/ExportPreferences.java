@@ -54,7 +54,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 public class ExportPreferences {
-    public static final String TAG = "ExportPreferences";
+    private static final String TAG = ExportPreferences.class.getSimpleName();
     public static final String EXPORT_FILE_PATTERN = "nightdream_backup_%s.ndb";
     public static final String DEBUG_EXPORT_FILE_PATTERN = "nightclock_preferences_export_%s.json";
 

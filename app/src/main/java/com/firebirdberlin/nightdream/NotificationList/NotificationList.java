@@ -22,7 +22,6 @@ import com.firebirdberlin.nightdream.Utility;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -223,19 +222,7 @@ public class NotificationList {
     }
 
     private void sortRawNotifications() {
-        Collections.sort(this.rawNotifications, new Comparator<Notification>() {
-            @Override
-            public int compare(Notification obj1, Notification obj2) {
-                long t1 = obj1.getPostTimestamp();
-                long t2 = obj2.getPostTimestamp();
-                if (t1 == t2) {
-                    return 0;
-                } else if (t1 > t2) {
-                    return -1;
-                }
-                return 1;
-            }
-        });
+        Collections.sort(this.rawNotifications, (obj1, obj2) -> Long.compare(obj2.getPostTimestamp(), obj1.getPostTimestamp()));
     }
 
     private void rebuildEntries() {
@@ -259,7 +246,7 @@ public class NotificationList {
 
         for (String pkg : packageOrder) {
             List<Notification> list = packageMap.get(pkg);
-            if (list == null || list.isEmpty()) {
+            if (Utility.isEmpty(list)) {
                 continue;
             }
 

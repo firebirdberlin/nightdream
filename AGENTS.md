@@ -170,15 +170,14 @@ This section outlines the process for managing application versions and creating
     - Focus on user benefits, not technical details.
     - Keep messages concise, under 250 characters.
     - Use emojis to enhance readability and tone.
+    - Do not use HTML tags (`<ul>`, `<li>`, `<b>`, etc.) as store clients like F-Droid display raw text. Use plain line breaks with emojis for bullet points.
     - In case features need more room in the description, shorten stability improvements and bugfixes.
     - Example format:
       ```
-      <ul>
-          <li>✨ New Feature: [Brief description of feature]</li>
-          <li>🚀 Improvements: [Brief description of improvements]</li>
-          <li>🌍 Translations: Updated for [list languages]</li>
-          <li>🛠️ Stability: Fixes for [mention key fixes]</li>
-      </ul>
+      ✨ New Feature: [Brief description of feature]
+      🚀 Improvements: [Brief description of improvements]
+      🌍 Translations: Updated for [list languages]
+      🛠️ Stability: Fixes for [mention key fixes]
       ```
 - **Process**:
     1. After bumping the version in `app/build.gradle`, create a new changelog file (e.g., `357.txt` if the new `versionCode` is 363).

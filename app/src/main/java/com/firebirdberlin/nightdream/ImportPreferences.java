@@ -48,7 +48,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 public class ImportPreferences {
-    public static final String TAG = "ImportPreferences";
+    private static final String TAG = ImportPreferences.class.getSimpleName();
 
     private final Context context;
     private final Executor backgroundExecutor;

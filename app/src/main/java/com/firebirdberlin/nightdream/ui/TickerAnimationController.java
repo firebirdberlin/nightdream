@@ -179,7 +179,7 @@ public class TickerAnimationController {
     }
 
     public void setHeadlines(List<RssFeedItem> items) {
-        if (items != null && !items.isEmpty()) {
+        if (!Utility.isEmpty(items)) {
             headlines.clear();
             urls.clear();
             int count = 0;

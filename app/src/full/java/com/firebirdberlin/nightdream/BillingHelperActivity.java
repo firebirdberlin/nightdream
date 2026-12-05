@@ -315,7 +315,7 @@ public abstract class BillingHelperActivity extends AppCompatActivity {
         if (productType.equals(BillingClient.ProductType.SUBS)) {
 
             List<ProductDetails.SubscriptionOfferDetails> offerDetailsList = details.getSubscriptionOfferDetails();
-            if (offerDetailsList == null || offerDetailsList.isEmpty()) {
+            if (Utility.isEmpty(offerDetailsList)) {
                 Log.e(TAG, "No subscription offer details found for sku: " + sku);
                 return;
             }

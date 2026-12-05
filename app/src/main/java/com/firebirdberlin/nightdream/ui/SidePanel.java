@@ -49,7 +49,7 @@ import com.firebirdberlin.nightdream.Utility;
 import com.google.android.flexbox.FlexboxLayout;
 
 public class SidePanel extends FlexboxLayout {
-    private static final String TAG = "SidePanel";
+    private static final String TAG = SidePanel.class.getSimpleName();
     private final int transparentColor = ContextCompat.getColor(getContext(), android.R.color.transparent);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int mIconBackground;
