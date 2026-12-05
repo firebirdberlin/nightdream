@@ -472,10 +472,13 @@ public class WeatherForecastActivity
             }
             actionBarSetup(cityName);
         }
+        if (adapter == null || adapter.getItemCount() <= 0) {
+            return;
+        }
         try {
             ((WeatherForecastTabWeather) adapter.getFragment(0)).onRequestFinished(entries, settings);
         } catch (ClassCastException e) {
-            Log.e(TAG, "ClaascastException e");
+            Log.e(TAG, "ClasscastException e");
         }
 
     }
@@ -496,6 +499,10 @@ public class WeatherForecastActivity
     public void onRequestFinished(PollenExposure result) {
         Log.d(TAG, "onRequestFinished(PollenExposure)");
         pollenExposureResult = result;
+        if (adapter == null || adapter.getItemCount() <= 1) {
+            updateTabVisibility(selectedCity, result);
+            return;
+        }
         Fragment fragment = adapter.getFragment(1);
         if (fragment instanceof WeatherForecastTabPollen) {
             ((WeatherForecastTabPollen) fragment).onRequestFinished(selectedCity, result);
