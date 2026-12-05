@@ -1,0 +1,4 @@
+✨ Power Nap: Neuer Wischgesten-Modus
+🚀 Benachrichtigungen: Gruppierung in Stapeln & Sound-Batching
+🎵 Radio & Wecker: Lautstärkesteuerung per Wischgeste
+🛠️ Stabilität: Verbesserte Datenbankbehandlung & UI-Korrekturen
