@@ -174,14 +174,24 @@ public class AlarmService extends Service
     public void setVolume(int volume) {
         Log.i(TAG, String.format("setVolume(%d)", volume));
         AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        if (audioManager == null) return;
         currentAlarmVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM);
         Log.i(TAG, String.format("volume = %d/%d", currentAlarmVolume, audioManager.getStreamMaxVolume(AudioManager.STREAM_ALARM)));
-        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, volume, 0);
+        try {
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, volume, 0);
+        } catch (SecurityException e) {
+            Log.e(TAG, "Failed to set alarm volume: Not allowed to change Do Not Disturb state", e);
+        }
     }
 
     private void restoreVolume() {
         AudioManager audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-        audioManager.setStreamVolume(AudioManager.STREAM_ALARM, currentAlarmVolume, 0);
+        if (audioManager == null) return;
+        try {
+            audioManager.setStreamVolume(AudioManager.STREAM_ALARM, currentAlarmVolume, 0);
+        } catch (SecurityException e) {
+            Log.e(TAG, "Failed to restore alarm volume: Not allowed to change Do Not Disturb state", e);
+        }
     }
 
     @Override

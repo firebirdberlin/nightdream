@@ -124,6 +124,7 @@
                         android:id="@+id/notificationstatusbar"
                         android:layout_height="match_parent"
                         android:layout_width="wrap_content"
+                        android:layout_marginEnd="8dp"
                         android:onClick="onNotificationListClick"
                         app:alignContent="flex_end"
                         app:flexDirection="row"

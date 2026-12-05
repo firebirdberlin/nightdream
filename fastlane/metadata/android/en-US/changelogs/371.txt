@@ -1,0 +1,4 @@
+✨ Power Nap: New swipe gesture mode
+🚀 Notifications: Grouping in stacks & sound batching
+🎵 Radio & Alarms: Swipe gesture volume controls
+🛠️ Stability: Improved database handling & UI fixes

@@ -49,7 +49,7 @@ import com.firebirdberlin.nightdream.Utility;
 import com.google.android.flexbox.FlexboxLayout;
 
 public class SidePanel extends FlexboxLayout {
-    private static final String TAG = "SidePanel";
+    private static final String TAG = SidePanel.class.getSimpleName();
     private final int transparentColor = ContextCompat.getColor(getContext(), android.R.color.transparent);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private int mIconBackground;
@@ -310,6 +310,27 @@ public class SidePanel extends FlexboxLayout {
         } else {
             setIconInactive(radioIcon);
         }
+    }
+
+    public void setTimerIconActive(boolean on) {
+        ImageView timerIcon = findViewById(R.id.timer_icon);
+        if (timerIcon != null) {
+            timerIcon.setTag(on);
+            if (on) {
+                setIconActive(timerIcon);
+            } else {
+                setIconInactive(timerIcon);
+            }
+        }
+    }
+
+    public boolean isTimerIconActive() {
+        ImageView timerIcon = findViewById(R.id.timer_icon);
+        if (timerIcon != null) {
+            Object tag = timerIcon.getTag();
+            return tag instanceof Boolean && (Boolean) tag;
+        }
+        return false;
     }
 
     private void setIconActive(ImageView icon) {

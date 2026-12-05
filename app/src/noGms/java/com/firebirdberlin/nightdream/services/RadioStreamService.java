@@ -554,7 +554,11 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         Log.i(TAG, "max volume: " + maxVolume);
         Log.i(TAG, "volume: " + volume);
         currentStreamVolume = audioManager.getStreamVolume(currentStreamType);
-        audioManager.setStreamVolume(currentStreamType, volume, 0);
+        try {
+            audioManager.setStreamVolume(currentStreamType, volume, 0);
+        } catch (SecurityException e) {
+            Log.e(TAG, "Failed to set stream volume: Not allowed to change Do Not Disturb state", e);
+        }
     }
 
     private void restoreAlarmVolume() {
@@ -562,7 +566,11 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         if (audioManager == null) {
             return;
         }
-        audioManager.setStreamVolume(currentStreamType, currentStreamVolume, 0);
+        try {
+            audioManager.setStreamVolume(currentStreamType, currentStreamVolume, 0);
+        } catch (SecurityException e) {
+            Log.e(TAG, "Failed to restore stream volume: Not allowed to change Do Not Disturb state", e);
+        }
     }
 
     void startFallbackAlarm() {

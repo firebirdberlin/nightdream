@@ -43,13 +43,14 @@ public class DataSource {
     }
 
     public void open() throws SQLException {
-        if (db == null) {
+        if (db == null || !db.isOpen()) {
             db = mDBHelper.getWritableDatabase();
         }
     }
 
     public void close() {
         mDBHelper.close();
+        db = null;
     }
 
     public SimpleTime save(SimpleTime time) {
@@ -57,6 +58,9 @@ public class DataSource {
     }
 
     public SimpleTime save(SimpleTime time, boolean raise_event) {
+        if (time == null) return null;
+        open();
+        if (db == null) return null;
         if (time.id == -1L) {
             return insert(time);
         } else {
@@ -65,14 +69,19 @@ public class DataSource {
     }
 
     private SimpleTime insert(SimpleTime time) {
-        ContentValues values = toContentValues(time);
+        if (time == null) return null;
+        open();
         if (db == null) return null;
+        ContentValues values = toContentValues(time);
         long new_id = db.insert(SQLiteDBHelper.AlarmEntry.TABLE_NAME, null, values);
         time.id = new_id;
         return time;
     }
 
     private SimpleTime update(SimpleTime time, boolean raise_event) {
+        if (time == null) return null;
+        open();
+        if (db == null) return null;
         ContentValues values = toContentValues(time);
 
         String selection = SQLiteDBHelper.AlarmEntry._ID + " = ?";
@@ -92,6 +101,7 @@ public class DataSource {
         }
         values.put(SQLiteDBHelper.AlarmEntry.COLUMN_HOUR, time.hour);
         values.put(SQLiteDBHelper.AlarmEntry.COLUMN_MINUTE, time.min);
+        values.put(SQLiteDBHelper.AlarmEntry.COLUMN_SECOND, time.second);
         values.put(SQLiteDBHelper.AlarmEntry.COLUMN_DAYS, time.recurringDays);
         values.put(SQLiteDBHelper.AlarmEntry.COLUMN_IS_ACTIVE, time.isActive);
         values.put(SQLiteDBHelper.AlarmEntry.COLUMN_IS_NEXT_ALARM, time.isNextAlarm);
@@ -105,6 +115,9 @@ public class DataSource {
     }
 
     public void delete(SimpleTime time) {
+        if (time == null) return;
+        open();
+        if (db == null) return;
         String selection = SQLiteDBHelper.AlarmEntry._ID + " = ?";
         String[] selectionArgs = {String.valueOf(time.id)};
 
@@ -113,6 +126,8 @@ public class DataSource {
     }
 
     public void updateNextEventAfter(long alarmTimeId, long nextEventAfter) {
+        open();
+        if (db == null) return;
         ContentValues values = new ContentValues();
         values.put(SQLiteDBHelper.AlarmEntry.COLUMN_NEXT_EVENT_AFTER, nextEventAfter);
 
@@ -127,6 +142,8 @@ public class DataSource {
     }
 
     public void deleteOneTimeAlarm(long id) {
+        open();
+        if (db == null) return;
         String selection = SQLiteDBHelper.AlarmEntry._ID + " = ? AND " +
                 SQLiteDBHelper.AlarmEntry.COLUMN_DAYS + " = ? AND " +
                 SQLiteDBHelper.AlarmEntry.COLUMN_IS_ACTIVE + " = ?";
@@ -143,6 +160,7 @@ public class DataSource {
     public List<SimpleTime> getAlarms() {
         Cursor cursor = getQueryCursor(null, null);
         List<SimpleTime> items = new ArrayList<>();
+        if (cursor == null) return items;
         while (cursor.moveToNext()) {
             SimpleTime time = cursorToSimpleTime(cursor);
             items.add(time);
@@ -155,17 +173,20 @@ public class DataSource {
         String where = SQLiteDBHelper.AlarmEntry._ID + " = ? ";
         String[] whereArgs = {String.valueOf(id)};
         Cursor cursor = getQueryCursor(where, whereArgs);
-        if (cursor.moveToFirst()) {
-            return cursorToSimpleTime(cursor);
-        }
-        return null;
+        if (cursor == null) return null;
+        SimpleTime time = cursor.moveToFirst() ? cursorToSimpleTime(cursor) : null;
+        cursor.close();
+        return time;
     }
 
     private Cursor getQueryCursor(String where, String[] whereArgs) {
+        open();
+        if (db == null) return null;
         String[] projection = {
                 SQLiteDBHelper.AlarmEntry._ID,
                 SQLiteDBHelper.AlarmEntry.COLUMN_HOUR,
                 SQLiteDBHelper.AlarmEntry.COLUMN_MINUTE,
+                SQLiteDBHelper.AlarmEntry.COLUMN_SECOND,
                 SQLiteDBHelper.AlarmEntry.COLUMN_DAYS,
                 SQLiteDBHelper.AlarmEntry.COLUMN_IS_ACTIVE,
                 SQLiteDBHelper.AlarmEntry.COLUMN_IS_NEXT_ALARM,
@@ -185,21 +206,25 @@ public class DataSource {
         long id = cursor.getLong(0);
         int hour = cursor.getInt(1);
         int minute = cursor.getInt(2);
-        int days = cursor.getInt(3);
+        int second = cursor.getInt(3);
+        int days = cursor.getInt(4);
 
         SimpleTime time = new SimpleTime(id, hour, minute, days);
-        time.isActive = (cursor.getInt(4) == 1);
-        time.isNextAlarm = (cursor.getInt(5) == 1);
-        time.soundUri = cursor.getString(6);
-        time.nextEventAfter = cursor.getLong(7);
-        time.radioStationIndex = cursor.getInt(8);
-        time.vibrate = (cursor.getInt(9) == 1);
-        time.numAutoSnoozeCycles = cursor.getInt(10);
-        time.name = cursor.getString(11);
+        time.second = second;
+        time.isActive = (cursor.getInt(5) == 1);
+        time.isNextAlarm = (cursor.getInt(6) == 1);
+        time.soundUri = cursor.getString(7);
+        time.nextEventAfter = cursor.getLong(8);
+        time.radioStationIndex = cursor.getInt(9);
+        time.vibrate = (cursor.getInt(10) == 1);
+        time.numAutoSnoozeCycles = cursor.getInt(11);
+        time.name = cursor.getString(12);
         return time;
     }
 
     public void dropData() {
+        open();
+        if (db == null) return;
         db.execSQL("delete from " + SQLiteDBHelper.AlarmEntry.TABLE_NAME + ";");
     }
 }

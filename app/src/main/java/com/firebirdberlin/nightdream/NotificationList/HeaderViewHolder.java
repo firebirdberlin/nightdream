@@ -20,7 +20,6 @@ package com.firebirdberlin.nightdream.NotificationList;
 
 import android.view.View;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -28,18 +27,18 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.firebirdberlin.nightdream.R;
 
-public class NotificationAppsViewHolder extends RecyclerView.ViewHolder {
+public class HeaderViewHolder extends RecyclerView.ViewHolder {
 
-    public ImageView appicon;
-    public LinearLayout item;
-    public TextView name;
-    public TextView time;
+    ImageView headerIcon;
+    TextView headerAppname;
+    TextView headerCount;
+    TextView headerAction;
 
-    public NotificationAppsViewHolder(@NonNull View itemView) {
+    public HeaderViewHolder(@NonNull View itemView) {
         super(itemView);
-        appicon = itemView.findViewById(R.id.icon);
-        item = itemView.findViewById(R.id.item);
-        name = itemView.findViewById(R.id.name);
-        time = itemView.findViewById(R.id.text);
+        this.headerIcon = itemView.findViewById(R.id.header_icon);
+        this.headerAppname = itemView.findViewById(R.id.header_appname);
+        this.headerCount = itemView.findViewById(R.id.header_count);
+        this.headerAction = itemView.findViewById(R.id.header_action);
     }
 }

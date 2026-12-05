@@ -26,6 +26,9 @@ import android.util.Log;
 import android.view.View;
 import android.widget.FrameLayout;
 
+import androidx.annotation.NonNull;
+
+import com.firebirdberlin.nightdream.Settings;
 import com.firebirdberlin.nightdream.services.AlarmHandlerService;
 import com.firebirdberlin.nightdream.services.RadioStreamService;
 import com.firebirdberlin.nightdream.models.SimpleTime;
@@ -33,10 +36,11 @@ import com.firebirdberlin.nightdream.viewmodels.AlarmClockViewModel;
 
 
 public class BottomPanelLayout extends FrameLayout {
-    private static final String TAG = "BottomPanelLayout";
+    private static final String TAG = BottomPanelLayout.class.getSimpleName();
 
     private AlarmClock view = null;
-    private Panel activePanel = Panel.ALARM_CLOCK;
+    private Panel activePanel = Panel.NONE;
+    private Panel userRequestedPanel = Panel.NONE;
     private Ticker tickerLayout = null;
     private UserInteractionObserver userInteractionObserver;
     private WebRadioLayout webRadioLayout = null;
@@ -44,6 +48,7 @@ public class BottomPanelLayout extends FrameLayout {
     private boolean rssEnabled = false;
     private boolean notifyForUpcomingAlarms = false;
     private boolean showAlarmsPersistently = true;
+    private boolean tickerDelayPassed = false;
     private final Context context;
     private View self;
     private int accentColor;
@@ -57,9 +62,11 @@ public class BottomPanelLayout extends FrameLayout {
         @Override
         public void run() {
             Log.d(TAG, "hidePanel");
-            handler.removeCallbacks(hidePanel);
-            if (showAlarmsPersistently) {
-                showAlarmViewIfNoRadioIsPlaying();
+            handler.removeCallbacks(this);
+            if ((showAlarmsPersistently && activePanel == Panel.ALARM_CLOCK)
+                    || activePanel == Panel.TICKER
+                    || activePanel == Panel.WEB_RADIO) {
+                setup();
             } else {
                 isVisible = false;
                 setClickable(false);
@@ -71,11 +78,21 @@ public class BottomPanelLayout extends FrameLayout {
         }
     };
 
-    private final Runnable hideTicker = new Runnable() {
+    private final Runnable reevaluatePanelRunnable = new Runnable() {
         @Override
         public void run() {
-            handler.removeCallbacks(hideTicker);
-            Log.d(TAG, "hideTicker");
+            handler.removeCallbacks(this);
+            Log.d(TAG, "reevaluatePanelRunnable");
+            setup();
+        }
+    };
+
+    private final Runnable showTickerAfterDelay = new Runnable() {
+        @Override
+        public void run() {
+            handler.removeCallbacks(this);
+            Log.d(TAG, "showTickerAfterDelay");
+            tickerDelayPassed = true;
             setup();
         }
     };
@@ -102,18 +119,16 @@ public class BottomPanelLayout extends FrameLayout {
                 Log.d(TAG, "next alarm: " + nextAlarm);
 
                 if (nextAlarmTime.getRemainingMillis() > 60 * 60000) {
-                    // hide the ticker one hour before the next alarm
+                    // re-evaluate panel one hour before the next alarm
                     long timeToStop = nextAlarmTime.getRemainingMillis() - 60 * 60000L;
-                    Log.d(TAG, "hideTicker in " + timeToStop);
-                    handler.removeCallbacks(hideTicker);
-                    handler.postDelayed(hideTicker, timeToStop);
+                    Log.d(TAG, "reevaluatePanel in " + timeToStop);
+                    handler.removeCallbacks(reevaluatePanelRunnable);
+                    handler.postDelayed(reevaluatePanelRunnable, timeToStop);
                 }
             } else {
                 Log.d(TAG, "no next alarm");
             }
-            if (tickerLayout != null && shallShowTicker()) {
-                showTickerView();
-            }
+            setup();
         });
     }
 
@@ -121,7 +136,8 @@ public class BottomPanelLayout extends FrameLayout {
     public void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         handler.removeCallbacks(hidePanel);
-        handler.removeCallbacks(hideTicker);
+        handler.removeCallbacks(reevaluatePanelRunnable);
+        handler.removeCallbacks(showTickerAfterDelay);
     }
 
     public void setPaddingHorizontal(int paddingHorizontal) {
@@ -139,12 +155,12 @@ public class BottomPanelLayout extends FrameLayout {
     }
 
     public Panel getActivePanel() {
-        return activePanel;
+        return userRequestedPanel;
     }
 
     public void setActivePanel(Panel panel) {
         Log.d(TAG, "setActivePanel: "+panel);
-        activePanel = panel;
+        userRequestedPanel = panel;
         setup();
     }
 
@@ -152,10 +168,14 @@ public class BottomPanelLayout extends FrameLayout {
         userInteractionObserver = o;
     }
 
-    public void setUseAlarmSwipeGesture(boolean enabled) {
+    public void setUseAlarmSwipeGesture(boolean enabled, String mode) {
         if (view != null && view.alarmClockView != null) {
-            view.alarmClockView.setUseAlarmSwipeGesture(enabled);
+            view.alarmClockView.setUseAlarmSwipeGesture(enabled, mode);
         }
+    }
+
+    public void setUseAlarmSwipeGesture(boolean enabled) {
+        setUseAlarmSwipeGesture(enabled, Settings.ALARM_SWIPE_MODE_ALARM);
     }
 
     public void setAlarmUseSingleTap(boolean enabled) {
@@ -182,6 +202,9 @@ public class BottomPanelLayout extends FrameLayout {
     }
 
     public void setRssEnabled(boolean enabled) {
+        if (!enabled) {
+            tickerDelayPassed = false;
+        }
         rssEnabled = enabled;
     }
 
@@ -189,27 +212,38 @@ public class BottomPanelLayout extends FrameLayout {
        notifyForUpcomingAlarms = enabled;
     }
 
-    public void hide() {
-        Log.d(TAG, "hide()");
-        if (tickerLayout == null && mayHideAlarm()) {
-            handler.post(hidePanel);
-        } else {
-            // the ticker is active. It should remain visible.
-            handler.postDelayed(hidePanel, 60 * 60000);
+    @NonNull
+    public Panel determineActivePanel() {
+        // this method must return
+        if (AlarmHandlerService.alarmIsRunning()) {
+            return Panel.ALARM_CLOCK;
         }
+
+        if (userRequestedPanel != Panel.NONE) {
+            return userRequestedPanel;
+        }
+
+        if (RadioStreamService.isRunning) {
+            return Panel.WEB_RADIO;
+        }
+        if (notifyForUpcomingAlarms && nextAlarmTime != null
+                && nextAlarmTime.getRemainingMillis() <= 60 * 60000) {
+            return Panel.ALARM_CLOCK;
+        }
+        if (rssEnabled && (tickerLayout != null || tickerDelayPassed)) {
+            return Panel.TICKER;
+        }
+        return Panel.ALARM_CLOCK;
     }
 
-    private void showAlarmViewIfNoRadioIsPlaying() {
-        Log.d(TAG, "showAlarmViewIfNoRadioIsPlaying");
-        if (RadioStreamService.isRunning) return;
-
-        removeAllViews();
-        clearViews();
-        addView(view);
-        if (self != null) {
-            self.setAlpha(1.0f);
+    public void hide() {
+        Log.d(TAG, "hide()");
+        if (tickerLayout == null && (nextAlarmTime == null || !notifyForUpcomingAlarms || nextAlarmTime.getRemainingMillis() > 60 * 60000)) {
+            handler.post(hidePanel);
+        } else {
+            // the ticker is active or upcoming alarm is near. It should remain visible.
+            handler.postDelayed(hidePanel, 60 * 60000);
         }
-        invalidate();
     }
 
     private void setAlpha(View v, float alpha, int millis) {
@@ -250,32 +284,27 @@ public class BottomPanelLayout extends FrameLayout {
 
     public void setup() {
         Log.d(TAG, "setup()");
-        if (AlarmHandlerService.alarmIsRunning()) {
+        handler.removeCallbacks(showTickerAfterDelay);
+        Panel panel = determineActivePanel();
+        if (panel == Panel.ALARM_CLOCK) {
             showAlarmView();
-        } else if (RadioStreamService.isRunning || activePanel == Panel.WEB_RADIO) {
-            showWebRadioView();
-        } else {
-            if (shallShowTicker()) {
-                showTickerView();
-            } else {
-                showAlarmView();
+            if (rssEnabled && tickerLayout == null && !tickerDelayPassed
+                    && !AlarmHandlerService.alarmIsRunning() && !RadioStreamService.isRunning
+                    && !(notifyForUpcomingAlarms && nextAlarmTime != null
+                    && nextAlarmTime.getRemainingMillis() <= 60 * 60000)) {
+                handler.postDelayed(showTickerAfterDelay, 30000L);
             }
+        } else if (panel == Panel.WEB_RADIO) {
+            showWebRadioView();
+        } else if (panel == Panel.TICKER) {
+            showTickerView();
+        } else {
+            clearViews();
+            removeAllViews();
         }
+        activePanel = panel;
         show();
         invalidate();
-    }
-
-    private boolean shallShowTicker() {
-        return rssEnabled && mayHideAlarm();
-    }
-
-    private boolean mayHideAlarm() {
-        Log.i(TAG, "mayHIdeAlarm() -> nextAlarmTIme: " + nextAlarmTime);
-        return (
-                nextAlarmTime == null
-                        || !notifyForUpcomingAlarms
-                        || nextAlarmTime.getRemainingMillis() > 60 * 60000
-        );
     }
 
     private void clearViews() {
@@ -307,22 +336,29 @@ public class BottomPanelLayout extends FrameLayout {
         Log.d(TAG, "showTickerView()");
 
         if (tickerLayout != null && tickerLayout.getParent() == this) {
+            tickerLayout.setLocked(locked);
+            show();
             return;
         }
 
         if (tickerLayout != null) {
             removeAllViews();
             addView(tickerLayout);
+            tickerLayout.setLocked(locked);
+            show();
             return;
         }
+        removeAllViews();
         clearViews();
 
         tickerLayout = new Ticker(context);
+        tickerLayout.setLocked(locked);
 
         setPadding(paddingHorizontal, 0, paddingHorizontal, 0);
         addView(tickerLayout);
         invalidate();
         tickerLayout.run(false);
+        show();
     }
 
     public boolean isWebRadioViewActive() {
@@ -331,7 +367,6 @@ public class BottomPanelLayout extends FrameLayout {
 
     private void showAlarmView() {
         Log.d(TAG, "showAlarmView()");
-        if (activePanel == Panel.WEB_RADIO && !AlarmHandlerService.alarmIsRunning()) return;
         removeAllViews();
         clearViews();
         setPadding(0, 0, 0, 0);
@@ -345,10 +380,15 @@ public class BottomPanelLayout extends FrameLayout {
         this.locked = locked;
         view.setLocked(locked);
         if (webRadioLayout != null) webRadioLayout.setLocked(locked);
+        if (tickerLayout != null) tickerLayout.setLocked(locked);
     }
 
     public AlarmClock getAlarmClock() {
         return view;
+    }
+
+    public boolean isPowerNapMode() {
+        return view != null && view.isPowerNapMode();
     }
 
     @Override
@@ -363,6 +403,6 @@ public class BottomPanelLayout extends FrameLayout {
         setCustomColor(accentColor, textColor);
     }
 
-    public enum Panel {ALARM_CLOCK, WEB_RADIO, TICKER}
+    public enum Panel {NONE, ALARM_CLOCK, WEB_RADIO, TICKER}
 }
 

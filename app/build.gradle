@@ -51,8 +51,8 @@ android {
         applicationId "com.firebirdberlin.nightdream"
         minSdk 24
         targetSdk 37
-        versionCode 370
-        versionName "2.11.48"
+        versionCode 371
+        versionName "2.11.49"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "API_KEY_OWM", "\""+getApiKeyOWM()+"\""
@@ -101,7 +101,7 @@ android {
         buildConfig = true
         dataBinding = true
         renderScript = false
-        aidl = true
+        aidl = false
     }
 }
 
@@ -114,7 +114,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:1.3.0"
     implementation 'androidx.exifinterface:exifinterface:1.4.2'
     implementation 'androidx.fragment:fragment-ktx:1.9.1'
-    implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.0"
+    implementation "androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1"
     implementation 'androidx.palette:palette-ktx:1.1.0'
     implementation 'androidx.preference:preference-ktx:1.2.1'
     implementation 'androidx.work:work-runtime-ktx:2.12.0'
