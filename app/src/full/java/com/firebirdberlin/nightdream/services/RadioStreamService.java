@@ -606,8 +606,9 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         if (exoPlayer == null) {
             Log.d(TAG, "init exoPlayer");
 
+            int usage = (currentStreamType == AudioManager.STREAM_ALARM) ? C.USAGE_ALARM : C.USAGE_MEDIA;
             AudioAttributes audioAttributes = new AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
+                    .setUsage(usage)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build();
 
