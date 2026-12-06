@@ -19,6 +19,7 @@
 package com.firebirdberlin.nightdream.services;
 
 import android.content.Context;
+import android.os.UserManager;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -38,6 +39,10 @@ public class CheckChargingStateJob extends Worker {
 
     public static void schedule(Context context) {
         Log.d(TAG, "Scheduling " + TAG);
+        UserManager userManager = (UserManager) context.getSystemService(Context.USER_SERVICE);
+        if (userManager != null && !userManager.isUserUnlocked()) {
+            return;
+        }
         cancel(context);
         PeriodicWorkRequest request =
                 new PeriodicWorkRequest.Builder(
@@ -50,6 +55,10 @@ public class CheckChargingStateJob extends Worker {
     }
 
    public static void cancel(Context context) {
+       UserManager userManager = (UserManager) context.getSystemService(Context.USER_SERVICE);
+       if (userManager != null && !userManager.isUserUnlocked()) {
+           return;
+       }
        WorkManager.getInstance(context).cancelAllWorkByTag(TAG);
    }
 

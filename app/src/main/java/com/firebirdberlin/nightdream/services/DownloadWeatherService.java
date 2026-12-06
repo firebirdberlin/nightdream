@@ -20,6 +20,7 @@ package com.firebirdberlin.nightdream.services;
 
 import android.content.Context;
 import android.location.Location;
+import android.os.UserManager;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -52,6 +53,10 @@ public class DownloadWeatherService extends Worker {
 
     public static void start(Context context, Settings settings) {
         Log.d(TAG, "start");
+        UserManager userManager = (UserManager) context.getSystemService(Context.USER_SERVICE);
+        if (userManager != null && !userManager.isUserUnlocked()) {
+            return;
+        }
         if (!shallUpdateWeatherData(context, settings)) {
             return;
         }
@@ -100,6 +105,10 @@ public class DownloadWeatherService extends Worker {
     }
 
     public void stopWorker(Context context) {
+        UserManager userManager = (UserManager) context.getSystemService(Context.USER_SERVICE);
+        if (userManager != null && !userManager.isUserUnlocked()) {
+            return;
+        }
         WorkManager.getInstance(context).cancelAllWorkByTag(TAG);
     }
 

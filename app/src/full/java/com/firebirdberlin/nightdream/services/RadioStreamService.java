@@ -122,6 +122,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
     private static String streamURL = "";
     private static long muteDelayInMillis = 0;
     private static MediaSession mediaSession;
+    private boolean startForegroundFailed = false;
     final private Handler handler = new Handler(Looper.getMainLooper());
     private final IntentFilter myNoisyAudioStreamIntentFilter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
     long fadeInDelay = 50;
@@ -290,7 +291,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         startForegroundSafe(note);
     }
 
-    private void startForegroundSafe(Notification note) {
+    private boolean startForegroundSafe(Notification note) {
         try {
             int foregroundServiceType = 0;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -302,8 +303,12 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
                     note,
                     foregroundServiceType
             );
+            startForegroundFailed = false;
+            return true;
         } catch (Exception e) {
             Log.e(TAG, "Failed to start foreground service", e);
+            startForegroundFailed = true;
+            return false;
         }
     }
 
@@ -346,7 +351,11 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        Log.d(TAG, "onStartCommand() called. Action: " + intent.getAction());
+        Log.d(TAG, "onStartCommand() called. Action: " + (intent != null ? intent.getAction() : "null"));
+        if (intent == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         settings = new Settings(this);
         isRunning = true;
         mRadioStreamService = this;
@@ -358,6 +367,21 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
 
         alarmTime = null;
         Bundle extras = intent.getExtras();
+        if (extras != null) {
+            alarmTime = new SimpleTime(extras);
+        }
+
+        if (startForegroundFailed) {
+            Log.w(TAG, "Foreground service start failed previously due to background restriction.");
+            if (streamingMode == StreamingMode.ALARM || (action != null && action.equals(ACTION_START))) {
+                AlarmService.startAlarm(getApplicationContext(), alarmTime);
+            } else {
+                Toast.makeText(getApplicationContext(), getString(R.string.radio_stream_failure), Toast.LENGTH_SHORT).show();
+            }
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
         if (action != null) {
             switch (action) {
                 case ACTION_START:
