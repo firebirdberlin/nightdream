@@ -150,6 +150,27 @@ public class WeatherGraphViewTest {
     }
 
     @Test
+    public void testCalculateDataRanges_apparentTempIncludedIndependentlyOfPreference() {
+        List<WeatherEntry> entries = new ArrayList<>();
+
+        WeatherEntry entry1 = new WeatherEntry();
+        entry1.timestamp = 1000L;
+        entry1.temperature = 283.15; // 10°C
+        entry1.apparentTemperature = 275.15; // 2°C
+
+        entries.add(entry1);
+
+        // Pass false for showApparentTemperature preference, but apparent temp is available
+        view.setEntries(entries, WeatherEntry.CELSIUS, false);
+
+        WeatherGraphView.DataRanges ranges = new WeatherGraphView.DataRanges();
+        view.calculateDataRanges(ranges);
+
+        // Min temp should expand to 2.0 because apparent temperature (2°C) is included independently of preference
+        Assert.assertEquals(2.0, ranges.minTemp, 0.001);
+    }
+
+    @Test
     public void testSetEntries_sortsByTimestamp() {
         List<WeatherEntry> entries = new ArrayList<>();
 
