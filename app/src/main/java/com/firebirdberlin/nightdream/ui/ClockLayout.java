@@ -1036,11 +1036,12 @@ public class ClockLayout extends LinearLayout { // Implement OnDateSelectedListe
         setSize(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         int minWidth = Utility.dpToPx(context, 200);
         setMinimumWidth(minWidth);
+        if (calendarView != null) {
+            calendarView.setVisibility(VISIBLE);
+            calendarView.setMinimumWidth((int) (0.9 * parentWidth));
+            calendarView.notifyCalendarChanged();
+        }
         if (displayInWidget) {
-            if (calendarView != null) {
-                // TODO unhide the calendarview
-                calendarView.setVisibility(GONE);
-            }
             updateDigitalClockInWidget(parentWidth, parentHeight);
         } else {
 
@@ -1063,11 +1064,6 @@ public class ClockLayout extends LinearLayout { // Implement OnDateSelectedListe
                     layout.invalidate(); // must invalidate to get correct getHeightOfView below
                     fontSize = layout.getTextSize();
                 }
-            }
-
-            if (calendarView != null) {
-                calendarView.setMinimumWidth((int) (0.9 * parentWidth));
-                calendarView.notifyCalendarChanged();
             }
         }
     }

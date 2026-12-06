@@ -163,6 +163,7 @@ public class ClockWidgetProvider extends AppWidgetProvider {
         clockLayout.showPollenExposure(false);
         clockLayout.showMediaStyleLayout(false);
         clockLayout.setWeatherIconSizeFactor(settings.getWeatherIconSizeFactor(clockLayoutId));
+        clockLayout.showCalendarEvents(settings.getShowCalendarEvents(clockLayoutId));
 
         if (settings.shallShowWeather()) {
             if (settings.getWeatherAutoLocationEnabled()) {
