@@ -38,6 +38,7 @@ import com.firebirdberlin.nightdream.Utility;
 import com.firebirdberlin.openweathermapapi.BrightSkyApi;
 import com.firebirdberlin.openweathermapapi.GeocoderApi;
 import com.firebirdberlin.openweathermapapi.MetNoApi;
+import com.firebirdberlin.openweathermapapi.OpenMeteoApi;
 import com.firebirdberlin.openweathermapapi.OpenWeatherMapApi;
 import com.firebirdberlin.openweathermapapi.models.City;
 import com.firebirdberlin.openweathermapapi.models.WeatherEntry;
@@ -141,6 +142,11 @@ public class DownloadWeatherService extends Worker {
             case MET_NO:
                 if (city != null) {
                     entry = MetNoApi.fetchCurrentWeatherData(getApplicationContext(),city);
+                }
+                break;
+            case OPEN_METEO:
+                if (city != null) {
+                    entry = OpenMeteoApi.fetchCurrentWeatherData(getApplicationContext(), city);
                 }
                 break;
             case OPEN_WEATHER_MAP:

@@ -455,6 +455,8 @@ public class Settings {
                 return WeatherProvider.BRIGHT_SKY;
             case "3":
                 return WeatherProvider.MET_NO;
+            case "4":
+                return WeatherProvider.OPEN_METEO;
             case "0":
             default:
                 return WeatherProvider.OPEN_WEATHER_MAP;
@@ -1613,7 +1615,7 @@ public class Settings {
         prefEditor.apply();
     }
 
-    public enum WeatherProvider {OPEN_WEATHER_MAP, DARK_SKY, BRIGHT_SKY, MET_NO}
+    public enum WeatherProvider {OPEN_WEATHER_MAP, DARK_SKY, BRIGHT_SKY, MET_NO, OPEN_METEO}
 
     public enum ScreenProtectionModes {NONE, MOVE, FADE}
 }

@@ -73,6 +73,10 @@ public class ForecastRequestTask {
                             weatherEntries = MetNoApi.fetchHourlyWeatherData(context, city);
                             Log.d(TAG, "Fetched weather entries (MetNo): " + (weatherEntries == null ? "null" : weatherEntries.size()));
                             break;
+                        case OPEN_METEO:
+                            weatherEntries = OpenMeteoApi.fetchHourlyWeatherData(context, city);
+                            Log.d(TAG, "Fetched weather entries (OpenMeteo): " + (weatherEntries == null ? "null" : weatherEntries.size()));
+                            break;
                         case OPEN_WEATHER_MAP:
                         default:
                             weatherEntries = OpenWeatherMapApi.fetchWeatherForecastApi(context, city);

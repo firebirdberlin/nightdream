@@ -70,6 +70,9 @@ public class ForecastRequestTaskToday {
                         case MET_NO:
                             weatherEntry = MetNoApi.fetchCurrentWeatherData(context, city);
                             break;
+                        case OPEN_METEO:
+                            weatherEntry = OpenMeteoApi.fetchCurrentWeatherData(context, city);
+                            break;
                         case OPEN_WEATHER_MAP:
                         default:
                             weatherEntry = OpenWeatherMapApi.fetchWeatherDataApi(context, String.valueOf(city.id), (float) city.lat, (float) city.lon);
