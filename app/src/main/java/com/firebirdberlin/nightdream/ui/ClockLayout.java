@@ -52,6 +52,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.appcompat.view.ContextThemeWrapper;
 import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.core.app.ActivityCompat;
 import androidx.databinding.DataBindingUtil;
 import androidx.vectordrawable.graphics.drawable.ArgbEvaluator;
 
@@ -62,6 +63,8 @@ import com.firebirdberlin.nightdream.R;
 import com.firebirdberlin.nightdream.Settings;
 import com.firebirdberlin.nightdream.Utility;
 import com.firebirdberlin.nightdream.databinding.NotificationMediacontrolBinding;
+import com.firebirdberlin.nightdream.events.AppEventBus;
+import com.firebirdberlin.nightdream.events.OnCalendarEventsLoadedEvent;
 import com.firebirdberlin.nightdream.MNotificationListener;
 import com.firebirdberlin.nightdream.models.AnalogClockConfig;
 import com.firebirdberlin.nightdream.models.FontCache;
@@ -185,6 +188,29 @@ public class ClockLayout extends LinearLayout { // Implement OnDateSelectedListe
         this.layoutId = layoutId;
         init();
         onFinishInflate();
+    }
+
+    private final java.util.function.Consumer<Object> eventListener = event -> {
+        if (event instanceof OnCalendarEventsLoadedEvent) {
+            post(this::loadCalendarEvents);
+        }
+    };
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (layoutId == LAYOUT_ID_CALENDAR) {
+            AppEventBus.addListener(eventListener);
+            loadCalendarEvents();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (layoutId == LAYOUT_ID_CALENDAR) {
+            AppEventBus.removeListener(eventListener);
+        }
     }
 
     @Override
@@ -667,6 +693,9 @@ public class ClockLayout extends LinearLayout { // Implement OnDateSelectedListe
 
     public void showCalendarEvents(boolean on) {
         this.showCalendarEvents = on;
+        if (on && layoutId == LAYOUT_ID_CALENDAR) {
+            loadCalendarEvents();
+        }
     }
 
     public void showWeather(boolean on) {
