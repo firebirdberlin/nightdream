@@ -986,6 +986,15 @@ public class ClockLayout extends LinearLayout { // Implement OnDateSelectedListe
 
     void updateDigitalClockInWidget(int parentWidth, int parentHeight) {
         setPadding(15, 15, 15, 15);
+        setScaleX(1.0f);
+        setScaleY(1.0f);
+
+        ViewGroup.LayoutParams layoutParams = getLayoutParams();
+        if (layoutParams != null) {
+            layoutParams.width = parentWidth;
+            setLayoutParams(layoutParams);
+        }
+
         //ignore orientation, 100% width, so it fills whole space of the widget area
         if (clock != null) {
             clock.setPadding(0, 0, 0, 0);
@@ -1061,18 +1070,89 @@ public class ClockLayout extends LinearLayout { // Implement OnDateSelectedListe
         }
     }
 
-    void updateDigitalClockCalendar(boolean displayInWidget, int parentWidth, int parentHeight, float minFontSize) {
+    void updateDigitalClockCalendarInWidget(int parentWidth, int parentHeight) {
+        setPadding(10, 10, 10, 10);
+        setScaleX(1.0f);
+        setScaleY(1.0f);
+
+        int maxCalendarWidthPx = Utility.dpToPx(context, 300);
+        int targetWidth = Math.min((int) (0.95 * parentWidth), maxCalendarWidthPx);
+
+        ViewGroup.LayoutParams layoutParams = getLayoutParams();
+        if (layoutParams != null) {
+            layoutParams.width = LayoutParams.WRAP_CONTENT;
+            setLayoutParams(layoutParams);
+        }
+
+        if (clock != null) {
+            clock.setPadding(0, 0, 0, 0);
+            clock.setMaxWidth((int) (0.9 * targetWidth));
+            clock.setMaxHeight((int) (0.35 * parentHeight));
+            clock.setMaxFontSizesInSp(14.f, 60.f);
+            clock.invalidate();
+        }
+        if (clock_ampm != null) {
+            clock_ampm.setPadding(0, 0, 0, 0);
+            clock_ampm.setMaxWidth((int) (0.15 * targetWidth));
+            clock_ampm.setMaxHeight((int) (0.35 * parentHeight));
+            clock_ampm.setMaxFontSizesInSp(10.f, 25.f);
+            clock_ampm.invalidate();
+        }
+        if (calendarView != null) {
+            calendarView.setVisibility(VISIBLE);
+            ViewGroup.LayoutParams calParams = calendarView.getLayoutParams();
+            if (calParams != null) {
+                calParams.width = targetWidth;
+                calendarView.setLayoutParams(calParams);
+            }
+            calendarView.setMinimumWidth(targetWidth);
+            calendarView.notifyCalendarChanged();
+        }
+        float fontSize = -1;
+        for (WeatherLayout layout : weatherLayouts) {
+            if (layout != null && layout.getVisibility() == VISIBLE) {
+                if (fontSize == -1) {
+                    layout.setMaxWidth(targetWidth);
+                    layout.setMaxFontSizesInSp(8.f, 20.f);
+                } else {
+                    layout.setTextSizePx((int) fontSize);
+                }
+                layout.update();
+                layout.invalidate();
+                fontSize = layout.getTextSize();
+            }
+        }
+
+        int measuredHeight = Utility.getHeightOfView(this);
+        Log.i(TAG, "updateDigitalClockCalendarInWidget: measuredHeight="
+                + measuredHeight + ", parentHeight=" + parentHeight);
+
+        if (parentHeight > 0 && measuredHeight > parentHeight) {
+            float scale = (float) parentHeight / measuredHeight;
+            if (scale > 1.0f) {
+                scale = 1.0f;
+            }
+            setPivotX(targetWidth / 2.0f);
+            setPivotY(0.0f);
+            setScaleX(scale);
+            setScaleY(scale);
+        }
+    }
+
+    void updateDigitalClockCalendar(
+            boolean displayInWidget, int parentWidth, int parentHeight, float minFontSize
+    ) {
         setSize(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         int minWidth = Utility.dpToPx(context, 200);
         setMinimumWidth(minWidth);
-        if (calendarView != null) {
-            calendarView.setVisibility(VISIBLE);
-            calendarView.setMinimumWidth((int) (0.9 * parentWidth));
-            calendarView.notifyCalendarChanged();
-        }
         if (displayInWidget) {
-            updateDigitalClockInWidget(parentWidth, parentHeight);
+            updateDigitalClockCalendarInWidget(parentWidth, parentHeight);
         } else {
+            if (calendarView != null) {
+                calendarView.setVisibility(VISIBLE);
+                calendarView.setMinimumWidth((int) (0.9 * parentWidth));
+                calendarView.notifyCalendarChanged();
+            }
 
             float sizeFactor = 0.8f;
             if (clock != null) {
