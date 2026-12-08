@@ -201,8 +201,9 @@ public class AlarmClock extends RelativeLayout {
             }
         });
         LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-        lp.addRule(RelativeLayout.CENTER_VERTICAL);
-        lp.addRule(RelativeLayout.CENTER_IN_PARENT);
+        lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+        lp.bottomMargin = Utility.dpToPx(getContext(), 8);
 
         addView(alarmClockView, layoutAlarmClockView);
         addView(alarmTimeTextView, lp);
@@ -297,6 +298,10 @@ public class AlarmClock extends RelativeLayout {
         alarmClockView.activateAlarmUI();
     }
 
+    public boolean getUseAlarmStopSlider() {
+        return alarmClockView != null && alarmClockView.getUseAlarmStopSlider();
+    }
+
     public void setUseAlarmStopSlider(boolean enabled) {
         alarmClockView.setUseAlarmStopSlider(enabled);
         updateLabel();
@@ -305,37 +310,21 @@ public class AlarmClock extends RelativeLayout {
     private void updateLabel() {
         LayoutParams lp = (LayoutParams) alarmTimeTextView.getLayoutParams();
         if (lp == null) return;
+        lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+        lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
 
-        if (AlarmHandlerService.alarmIsRunning() && alarmClockView.useAlarmStopSlider) {
-            int w = getWidth();
-            if (w == 0) {
-                post(this::updateLabel);
-                return;
+        if (AlarmHandlerService.alarmIsRunning()) {
+            if (getUseAlarmStopSlider()) {
+                lp.bottomMargin = Utility.dpToPx(getContext(), 60);
             }
-
-            int maxSliderWidth = Utility.dpToPx(getContext(), 400);
-            int actualSliderWidth = Math.min(w, maxSliderWidth);
-            int sliderLeft = (w - actualSliderWidth) / 2;
-
-            alarmTimeTextView.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
-            int textWidth = alarmTimeTextView.getMeasuredWidth();
-            int margin = Utility.dpToPx(getContext(), 20);
-
-            if (textWidth + margin < sliderLeft) {
-                alarmTimeTextView.setVisibility(VISIBLE);
-                lp.removeRule(RelativeLayout.CENTER_IN_PARENT);
-                lp.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
-            } else {
-                alarmTimeTextView.setVisibility(GONE);
-            }
+            alarmTimeTextView.setVisibility(VISIBLE);
         } else {
             String alarmString = alarmClockView.getAlarmTimeFormatted();
             if (alarmString.isEmpty() || alarmClockView.isUserChangesAlarmTime()) {
                 alarmTimeTextView.setVisibility(GONE);
             } else {
                 alarmTimeTextView.setVisibility(VISIBLE);
-                lp.removeRule(RelativeLayout.ALIGN_PARENT_LEFT);
-                lp.addRule(RelativeLayout.CENTER_IN_PARENT);
+                lp.bottomMargin = Utility.dpToPx(getContext(), 8);
             }
         }
         alarmTimeTextView.setLayoutParams(lp);
@@ -357,5 +346,13 @@ public class AlarmClock extends RelativeLayout {
 
     public boolean isPowerNapMode() {
         return alarmClockView != null && alarmClockView.isPowerNapMode();
+    }
+
+    public boolean hasVisibleContent() {
+        return alarmClockView != null && alarmClockView.hasVisibleContent();
+    }
+
+    public AlarmClockView getAlarmClockView() {
+        return alarmClockView;
     }
 }

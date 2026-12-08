@@ -64,6 +64,7 @@ import com.firebirdberlin.nightdream.services.SqliteIntentService;
 
 import java.util.Calendar;
 import java.util.Locale;
+import java.util.Objects;
 
 
 public class AlarmClockView extends View {
@@ -87,7 +88,7 @@ public class AlarmClockView extends View {
     private boolean useAlarmSwipeGesture = false;
     private String alarmSwipeMode = Settings.ALARM_SWIPE_MODE_ALARM;
     private int currentNapMinutes = 1;
-    public boolean useAlarmStopSlider = false;
+    private boolean useAlarmStopSlider = false;
     private boolean useSingleTap = true;
     private boolean useLongPress = false;
     private float sliderHandleX = -1;
@@ -181,6 +182,8 @@ public class AlarmClockView extends View {
 
     private void init() {
         mGestureDetector = new GestureDetector(ctx, mSimpleOnGestureListener);
+        touch_zone_radius = Utility.dpToPx(ctx, 60);
+        quiet_zone_size = touch_zone_radius / 4;
         cornerLeft = new HotCorner(Position.LEFT);
         cornerLeft.setIconResource(getResources(), isPowerNapMode() ? R.drawable.ic_hourglass : R.drawable.ic_alarm_clock_icon);
         cornerRight = new HotCorner(Position.RIGHT);
@@ -224,7 +227,7 @@ public class AlarmClockView extends View {
             return true;
         }
         if (time != null && !Utility.isEmpty(time.name)) {
-            return java.util.Objects.equals(time.name, ctx.getString(R.string.power_nap));
+            return Objects.equals(time.name, ctx.getString(R.string.power_nap));
         }
         return false;
     }
@@ -261,6 +264,10 @@ public class AlarmClockView extends View {
 
     public boolean isUserChangesAlarmTime() {
         return userChangesAlarmTime;
+    }
+
+    public boolean getUseAlarmStopSlider() {
+        return useAlarmStopSlider;
     }
 
     public void setUseAlarmStopSlider(boolean enabled) {
@@ -556,25 +563,25 @@ public class AlarmClockView extends View {
         paint.setColorFilter(customColorFilter);
 
         int w = getWidth();
-        int maxHeight = Utility.dpToPx(getContext(), 60);
-        int h = Math.min(getHeight(), maxHeight);
+        int viewHeight = getHeight();
+        int hotCornerHeight = Utility.dpToPx(getContext(), 60);
 
         // touch zones
-        touch_zone_radius = Math.min(w, h);
+        touch_zone_radius = Math.min(w, hotCornerHeight);
         quiet_zone_size = touch_zone_radius / 4;
 
         if (useAlarmStopSlider && alarmIsRunning()) {
-            drawSlider(canvas, w, h);
+            drawSlider(canvas, w, hotCornerHeight, viewHeight);
         } else {
             if (showLeftCorner()) {
-                cornerLeft.setCenter(paddingHorizontal, h);
+                cornerLeft.setCenter(paddingHorizontal, viewHeight);
                 cornerLeft.setRadius(touch_zone_radius);
                 cornerLeft.setActive(FingerDown);
                 cornerLeft.draw(canvas, paint);
 
             }
             if (showRightCorner()) {
-                cornerRight.setCenter(w - paddingHorizontal, h);
+                cornerRight.setCenter(w - paddingHorizontal, viewHeight);
                 cornerRight.setRadius(touch_zone_radius);
                 cornerRight.setIconResource(
                         getResources(),
@@ -591,11 +598,13 @@ public class AlarmClockView extends View {
             paint.setStrokeMiter(10.f);
             paint.setPathEffect(new DashPathEffect(new float[]{20f, 40f}, 0f));
 
+            float lineY = viewHeight - hotCornerHeight;
+
             canvas.drawLine(
                     0.f,
-                    -1.f * maxHeight,
+                    lineY,
                     (float) w,
-                    -1.f * maxHeight,
+                    lineY,
                     paint
             );
 
@@ -616,7 +625,7 @@ public class AlarmClockView extends View {
                 float textHeight = fm.descent - fm.ascent;
 
                 float centerX = w / 2.0f;
-                float centerY = -1.f * maxHeight - Utility.dpToPx(getContext(), 20);
+                float centerY = lineY - Utility.dpToPx(getContext(), 20);
 
                 float paddingH = Utility.dpToPx(getContext(), 20);
                 float paddingV = Utility.dpToPx(getContext(), 10);
@@ -652,13 +661,13 @@ public class AlarmClockView extends View {
         }
     }
 
-    private void drawSlider(Canvas canvas, int w, int h) {
+    private void drawSlider(Canvas canvas, int w, int sliderHeight, int viewHeight) {
         int maxSliderWidth = Utility.dpToPx(getContext(), 400);
         float actualSliderWidth = Math.min(w, maxSliderWidth);
         float sliderLeft = (w - actualSliderWidth) / 2;
 
-        float handleRadius = h * 0.8f / 2.0f;
-        float centerY = h / 2.0f;
+        float handleRadius = sliderHeight * 0.8f / 2.0f;
+        float centerY = viewHeight - (sliderHeight / 2.0f);
         float centerX = w / 2.0f;
 
         // Draw Engraved Pill Background
@@ -689,7 +698,7 @@ public class AlarmClockView extends View {
         // Draw labels with soft text drop-shadow
         paint.setStyle(Paint.Style.FILL);
         paint.setAlpha(255);
-        paint.setTextSize(h / 3.2f);
+        paint.setTextSize(sliderHeight / 3.2f);
         paint.setTextAlign(Paint.Align.LEFT);
         float labelY = centerY + (paint.getTextSize() / 3.0f); // Center vertically
         float trackPadding = sliderLeft + handleRadius + 20;
@@ -754,18 +763,15 @@ public class AlarmClockView extends View {
 
     }
 
+    public boolean hasVisibleContent() {
+        return alarmIsRunning() || showAlarmTime() || showLeftCorner() || showRightCorner();
+    }
+
     public String getAlarmTimeFormatted() {
         if (alarmIsRunning()) {
             SimpleTime current = AlarmHandlerService.getCurrentlyActiveAlarm();
-            if (current != null) {
-                if (Utility.isEmpty(current.name)) {
-                    Calendar cal = current.getTodaysAlarmTIme();
-                    if (cal != null) {
-                        return Utility.getTimeFormatted(ctx, cal);
-                    }
-                } else {
-                    return current.name;
-                }
+            if (current != null && !Utility.isEmpty(current.name)) {
+                return current.name;
             }
         }
         if ((userChangesAlarmTime || isAlarmSet()) && time != null) {
@@ -1013,7 +1019,7 @@ public class AlarmClockView extends View {
                 );
                 canvas.drawArc(oval, 270, 90, true, paint);
                 canvas.drawRect(center.x, center.y, center.x + radius, center.y + radius, paint);
-                canvas.drawRect(0, 0, center.x, center.y, paint);
+                canvas.drawRect(0, radius, center.x, center.y, paint);
 
                 paint.setColor(Color.BLACK);
                 int diff = radius - radius2;
@@ -1023,7 +1029,7 @@ public class AlarmClockView extends View {
                 );
                 canvas.drawArc(oval, 270, 90, true, paint);
                 canvas.drawRect(center.x, center.y - diff, center.x + radius2, center.y + radius2, paint);
-                canvas.drawRect(0, diff, center.x, center.y, paint);
+                canvas.drawRect(0, radius + diff, center.x, center.y, paint);
 
                 paint.setColor(Color.WHITE);
                 paint.setAlpha((activated) ? 153 : 102);
@@ -1034,7 +1040,7 @@ public class AlarmClockView extends View {
                 );
                 canvas.drawArc(oval, 270, 90, true, paint);
                 canvas.drawRect(center.x, center.y - (radius2 - radius3), center.x + radius3, center.y + radius3, paint);
-                canvas.drawRect(0, diff, center.x, center.y, paint);
+                canvas.drawRect(0, radius + diff, center.x, center.y, paint);
             } else if (position == Position.RIGHT) {
                 paint.setColor(Color.WHITE);
                 paint.setAlpha((activated) ? 255 : 153);
@@ -1044,7 +1050,7 @@ public class AlarmClockView extends View {
                 );
                 canvas.drawArc(oval, 180, 90, true, paint);
                 canvas.drawRect(center.x, center.y, center.x - radius, center.y + radius, paint);
-                canvas.drawRect(center.x, 0, center.x + radius, center.y, paint);
+                canvas.drawRect(center.x, radius, center.x + radius, center.y, paint);
 
                 paint.setColor(Color.BLACK);
                 int diff = radius - radius2;
@@ -1054,7 +1060,7 @@ public class AlarmClockView extends View {
                 );
                 canvas.drawArc(oval, 180, 90, true, paint);
                 canvas.drawRect(center.x, center.y - diff, center.x - radius2, center.y + radius2, paint);
-                canvas.drawRect(center.x, diff, center.x + radius, center.y, paint);
+                canvas.drawRect(center.x, radius + diff, center.x + radius, center.y, paint);
 
                 paint.setColor(Color.WHITE);
                 paint.setAlpha((activated) ? 153 : 102);
@@ -1065,7 +1071,7 @@ public class AlarmClockView extends View {
                 );
                 canvas.drawArc(oval, 180, 90, true, paint);
                 canvas.drawRect(center.x, center.y - (radius2 - radius3), center.x - radius3, center.y + radius3, paint);
-                canvas.drawRect(center.x, diff, center.x + radius, center.y, paint);
+                canvas.drawRect(center.x, radius + diff, center.x + radius, center.y, paint);
             }
 
             ColorFilter filter = paint.getColorFilter();
