@@ -19,11 +19,11 @@
 <resources>
     <string-array name="alarmSwipeModeEntries">
         <item>@string/alarmSwipeModeAlarm</item>
-        <item>@string/alarmSwipeModePowerNap</item>
+        <item>@string/alarmSwipeModeTimer</item>
     </string-array>
 
     <string-array name="alarmSwipeModeValues">
         <item>alarm</item>
-        <item>power_nap</item>
+        <item>timer</item>
     </string-array>
 </resources>

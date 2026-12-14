@@ -1316,8 +1316,8 @@ public class NightDreamUI {
         bottomPanelLayout.setRssEnabled(settings.isRssEnabled());
         bottomPanelLayout.setNotifyForUpComingAlarms(settings.notifyForUpcomingAlarms);
         bottomPanelLayout.setShowAlarmsPersistently(settings.showAlarmsPersistently);
-        if (bottomPanelLayout.isPowerNapMode()) {
-            bottomPanelLayout.setUseAlarmSwipeGesture(true, Settings.ALARM_SWIPE_MODE_POWER_NAP);
+        if (bottomPanelLayout.isTimerMode()) {
+            bottomPanelLayout.setUseAlarmSwipeGesture(true, Settings.ALARM_SWIPE_MODE_TIMER);
         } else {
             bottomPanelLayout.setUseAlarmSwipeGesture(settings.useAlarmSwipeGesture, settings.alarmSwipeMode);
         }

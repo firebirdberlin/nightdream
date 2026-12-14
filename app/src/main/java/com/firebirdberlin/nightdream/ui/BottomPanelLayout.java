@@ -437,8 +437,8 @@ public class BottomPanelLayout extends FrameLayout {
         return view;
     }
 
-    public boolean isPowerNapMode() {
-        return view != null && view.isPowerNapMode();
+    public boolean isTimerMode() {
+        return view != null && view.isTimerMode();
     }
 
     @Override

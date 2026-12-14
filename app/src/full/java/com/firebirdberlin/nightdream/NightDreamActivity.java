@@ -764,7 +764,7 @@ public class NightDreamActivity extends BillingHelperActivity
             }
             RadioStreamService.isRunning = false;
 
-            bottomPanelLayout.setUseAlarmSwipeGesture(true, Settings.ALARM_SWIPE_MODE_POWER_NAP);
+            bottomPanelLayout.setUseAlarmSwipeGesture(true, Settings.ALARM_SWIPE_MODE_TIMER);
             bottomPanelLayout.setActivePanel(BottomPanelLayout.Panel.ALARM_CLOCK);
         }
         updateSidePanelIcons();
@@ -817,7 +817,7 @@ public class NightDreamActivity extends BillingHelperActivity
         if (sidePanelLeft == null || bottomPanelLayout == null) return;
         boolean isWebRadioActive = bottomPanelLayout.getActivePanel() == BottomPanelLayout.Panel.WEB_RADIO;
         boolean isTimerActive = bottomPanelLayout.getActivePanel() == BottomPanelLayout.Panel.ALARM_CLOCK
-                && bottomPanelLayout.isPowerNapMode();
+                && bottomPanelLayout.isTimerMode();
         sidePanelLeft.setRadioIconActive(isWebRadioActive);
         sidePanelLeft.setTimerIconActive(isTimerActive);
     }

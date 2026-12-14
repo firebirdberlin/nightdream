@@ -110,13 +110,13 @@ public class AlarmClockView extends View {
             }
         }
     };
-    Runnable powerNapTick = new Runnable() {
+    Runnable timerTick = new Runnable() {
         public void run() {
-            handler.removeCallbacks(powerNapTick);
-            if (isPowerNap() && isAlarmSet() && !alarmIsRunning()) {
+            handler.removeCallbacks(timerTick);
+            if (isTimer() && isAlarmSet() && !alarmIsRunning()) {
                 postAlarmTime();
                 invalidate();
-                handler.postDelayed(powerNapTick, 1000);
+                handler.postDelayed(timerTick, 1000);
             }
         }
     };
@@ -144,7 +144,7 @@ public class AlarmClockView extends View {
         if (event instanceof OnAlarmStarted || event instanceof OnAlarmStopped) {
             post(() -> {
                 handler.removeCallbacks(blink);
-                handler.removeCallbacks(powerNapTick);
+                handler.removeCallbacks(timerTick);
                 blinkStateOn = false;
                 isSliding = false;
                 sliderHandleX = -1;
@@ -153,8 +153,8 @@ public class AlarmClockView extends View {
                 } else {
                     time = null;
                 }
-                if (isPowerNap() && isAlarmSet() && !alarmIsRunning()) {
-                    handler.post(powerNapTick);
+                if (isTimer() && isAlarmSet() && !alarmIsRunning()) {
+                    handler.post(timerTick);
                 }
                 postAlarmTime();
                 invalidate();
@@ -167,8 +167,8 @@ public class AlarmClockView extends View {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         AppEventBus.addListener(eventListener);
-        if (isPowerNap() && isAlarmSet() && !alarmIsRunning()) {
-            handler.post(powerNapTick);
+        if (isTimer() && isAlarmSet() && !alarmIsRunning()) {
+            handler.post(timerTick);
         }
     }
 
@@ -176,7 +176,7 @@ public class AlarmClockView extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         handler.removeCallbacks(blink);
-        handler.removeCallbacks(powerNapTick);
+        handler.removeCallbacks(timerTick);
         AppEventBus.removeListener(eventListener);
     }
 
@@ -185,12 +185,12 @@ public class AlarmClockView extends View {
         touch_zone_radius = Utility.dpToPx(ctx, 60);
         quiet_zone_size = touch_zone_radius / 4;
         cornerLeft = new HotCorner(Position.LEFT);
-        cornerLeft.setIconResource(getResources(), isPowerNapMode() ? R.drawable.ic_hourglass : R.drawable.ic_alarm_clock_icon);
+        cornerLeft.setIconResource(getResources(), isTimerMode() ? R.drawable.ic_hourglass : R.drawable.ic_alarm_clock_icon);
         cornerRight = new HotCorner(Position.RIGHT);
         cornerRight.setIconResource(getResources(), R.drawable.ic_no_alarm_clock);
         initColorFilters();
-        if (isPowerNap() && isAlarmSet() && !alarmIsRunning()) {
-            handler.post(powerNapTick);
+        if (isTimer() && isAlarmSet() && !alarmIsRunning()) {
+            handler.post(timerTick);
         }
     }
 
@@ -200,14 +200,14 @@ public class AlarmClockView extends View {
 
     public void setUseAlarmSwipeGesture(boolean enabled, String mode) {
         alarmSwipeMode = (mode != null) ? mode : Settings.ALARM_SWIPE_MODE_ALARM;
-        useAlarmSwipeGesture = enabled || isPowerNapMode();
+        useAlarmSwipeGesture = enabled || isTimerMode();
         if (cornerLeft != null) {
-            cornerLeft.setIconResource(getResources(), isPowerNapMode() ? R.drawable.ic_hourglass : R.drawable.ic_alarm_clock_icon);
+            cornerLeft.setIconResource(getResources(), isTimerMode() ? R.drawable.ic_hourglass : R.drawable.ic_alarm_clock_icon);
         }
-        if (isPowerNap() && isAlarmSet() && !alarmIsRunning()) {
-            handler.post(powerNapTick);
+        if (isTimer() && isAlarmSet() && !alarmIsRunning()) {
+            handler.post(timerTick);
         } else {
-            handler.removeCallbacks(powerNapTick);
+            handler.removeCallbacks(timerTick);
         }
         if (useAlarmSwipeGesture) {
             this.setUseLongPress(true);
@@ -218,22 +218,22 @@ public class AlarmClockView extends View {
         setUseAlarmSwipeGesture(enabled, Settings.ALARM_SWIPE_MODE_ALARM);
     }
 
-    public boolean isPowerNapMode() {
-        return Settings.ALARM_SWIPE_MODE_POWER_NAP.equals(alarmSwipeMode);
+    public boolean isTimerMode() {
+        return Settings.ALARM_SWIPE_MODE_TIMER.equals(alarmSwipeMode);
     }
 
-    public boolean isPowerNap() {
-        if (isPowerNapMode()) {
+    public boolean isTimer() {
+        if (isTimerMode()) {
             return true;
         }
         if (time != null && !Utility.isEmpty(time.name)) {
-            return Objects.equals(time.name, ctx.getString(R.string.power_nap));
+            return Objects.equals(time.name, ctx.getString(R.string.timer));
         }
         return false;
     }
 
-    public static int calculatePowerNapMinutes(float x, float startX, float endX,
-                                               boolean isSwipingRight) {
+    public static int calculateTimerMinutes(float x, float startX, float endX,
+                                            boolean isSwipingRight) {
         float actualEndX = (endX <= startX) ? startX + 1.0f : endX;
         float width = Math.max(1.0f, actualEndX - startX);
         float progressVal = Math.max(0.0f, Math.min(1.0f, (x - startX) / width));
@@ -247,11 +247,11 @@ public class AlarmClockView extends View {
         return Math.max(1, Math.min(60, napMinutes));
     }
 
-    private void calculatePowerNapTime(float x) {
+    private void calculateTimerTime(float x) {
         int w = getWidth();
         float startX = paddingHorizontal + touch_zone_radius;
         float endX = (float) w - paddingHorizontal - touch_zone_radius;
-        currentNapMinutes = calculatePowerNapMinutes(x, startX, endX, isSwipingRight);
+        currentNapMinutes = calculateTimerMinutes(x, startX, endX, isSwipingRight);
 
         Calendar cal = Calendar.getInstance();
         cal.add(Calendar.MINUTE, currentNapMinutes);
@@ -375,8 +375,8 @@ public class AlarmClockView extends View {
                             isSwipingRight = false;
                         }
                     }
-                    if (isPowerNapMode()) {
-                        calculatePowerNapTime(tX);
+                    if (isTimerMode()) {
+                        calculateTimerTime(tX);
                     } else {
                         XYtotime(tX, tY);
                     }
@@ -398,8 +398,8 @@ public class AlarmClockView extends View {
                             isSwipingRight = false;
                         }
                     }
-                    if (isPowerNapMode()) {
-                        calculatePowerNapTime(tX);
+                    if (isTimerMode()) {
+                        calculateTimerTime(tX);
                     } else {
                         XYtotime(tX, tY);
                     }
@@ -614,7 +614,7 @@ public class AlarmClockView extends View {
                 paint.setTextAlign(Paint.Align.CENTER);
                 String timeStr = Utility.getTimeFormatted(ctx, time.getCalendar());
                 String displayText;
-                if (isPowerNapMode()) {
+                if (isTimerMode()) {
                     displayText = String.format(Locale.US, "+%d min - %s", currentNapMinutes, timeStr);
                 } else {
                     displayText = timeStr;
@@ -731,7 +731,7 @@ public class AlarmClockView extends View {
         if (FingerDown) {
             return true;
         }
-        if (isPowerNapMode()) {
+        if (isTimerMode()) {
             return !hasUpcomingAlarmInNext60Minutes();
         } else {
             return !isAlarmSet();
@@ -775,7 +775,7 @@ public class AlarmClockView extends View {
             }
         }
         if ((userChangesAlarmTime || isAlarmSet()) && time != null) {
-            if (isPowerNap() && !userChangesAlarmTime) {
+            if (isTimer() && !userChangesAlarmTime) {
                 final long remainingMs = Math.max(0L, time.getRemainingMillis());
                 if (remainingMs <= 60 * 60 * 1000L) {
                     long totalSeconds = remainingMs / 1000;
@@ -816,7 +816,7 @@ public class AlarmClockView extends View {
     public void stopAlarm() {
         Log.d(TAG, "stopAlarm()");
         handler.removeCallbacks(blink);
-        handler.removeCallbacks(powerNapTick);
+        handler.removeCallbacks(timerTick);
         this.blinkStateOn = false;
         this.isSliding = false;
         this.sliderHandleX = -1;
@@ -846,12 +846,12 @@ public class AlarmClockView extends View {
 
     private void setAlarm() {
         handler.removeCallbacks(blink);
-        handler.removeCallbacks(powerNapTick);
+        handler.removeCallbacks(timerTick);
         this.blinkStateOn = false;
         time.isActive = true;
-        if (isPowerNapMode()) {
-            time.name = getResources().getString(R.string.power_nap);
-            handler.post(powerNapTick);
+        if (isTimerMode()) {
+            time.name = getResources().getString(R.string.timer);
+            handler.post(timerTick);
         } else {
             time.name = getResources().getString(R.string.alarm);
         }
@@ -860,7 +860,7 @@ public class AlarmClockView extends View {
 
     public void cancelAlarm() {
         Log.d(TAG, "cancelAlarm()");
-        handler.removeCallbacks(powerNapTick);
+        handler.removeCallbacks(timerTick);
         if (isAlarmSet()) {
             AlarmHandlerService.cancel(ctx);
         }
@@ -870,9 +870,9 @@ public class AlarmClockView extends View {
 
     protected void updateTime(SimpleTime time) {
         this.time = time;
-        handler.removeCallbacks(powerNapTick);
-        if (isPowerNap() && isAlarmSet() && !alarmIsRunning()) {
-            handler.post(powerNapTick);
+        handler.removeCallbacks(timerTick);
+        if (isTimer() && isAlarmSet() && !alarmIsRunning()) {
+            handler.post(timerTick);
         }
         post(() -> {
             postAlarmTime();

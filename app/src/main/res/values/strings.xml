@@ -45,7 +45,7 @@ OR
     <string name="alarmStartDate">Next alarm on</string>
     <string name="alarmStartsFrom">from</string>
     <string name="alarmSwipeModeAlarm" tools:ignore="MissingTranslation">Normal alarm</string>
-    <string name="alarmSwipeModePowerNap" tools:ignore="MissingTranslation">Power nap</string>
+    <string name="alarmSwipeModeTimer" tools:ignore="MissingTranslation">Timer</string>
     <string name="alarmSwipeModeTitle" tools:ignore="MissingTranslation">Swipe gesture action</string>
     <string name="alarmUpcoming">Upcoming alarm</string>
     <string name="alarmVolume">Volume</string>
@@ -318,7 +318,7 @@ OR
     <string name="pollen_hazelnut">Hazelnut</string>
     <string name="pollen_mugwort">Mugwort</string>
     <string name="pollen_rye">Rye</string>
-    <string name="power_nap" tools:ignore="MissingTranslation">Power nap</string>
+    <string name="timer" tools:ignore="MissingTranslation">Timer</string>
     <string name="power_source">power source</string>
     <string name="preferences">Preferences</string>
     <string name="prev">previous</string>

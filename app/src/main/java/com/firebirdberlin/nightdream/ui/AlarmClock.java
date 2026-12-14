@@ -344,8 +344,8 @@ public class AlarmClock extends RelativeLayout {
         alarmTimeTextView.setMaxWidth(getWidth() - 2 * alarmClockView.touch_zone_radius);
     }
 
-    public boolean isPowerNapMode() {
-        return alarmClockView != null && alarmClockView.isPowerNapMode();
+    public boolean isTimerMode() {
+        return alarmClockView != null && alarmClockView.isTimerMode();
     }
 
     public boolean hasVisibleContent() {

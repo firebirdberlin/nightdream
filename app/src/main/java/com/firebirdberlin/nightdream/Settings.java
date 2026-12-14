@@ -121,7 +121,7 @@ public class Settings {
     public boolean stopAlarmWithSlider = false;
     public boolean useAlarmSwipeGesture = false;
     public static final String ALARM_SWIPE_MODE_ALARM = "alarm";
-    public static final String ALARM_SWIPE_MODE_POWER_NAP = "power_nap";
+    public static final String ALARM_SWIPE_MODE_TIMER = "timer";
     public String alarmSwipeMode = ALARM_SWIPE_MODE_ALARM;
     public boolean showAlarmsPersistently = false;
     public boolean isUIlocked = false;

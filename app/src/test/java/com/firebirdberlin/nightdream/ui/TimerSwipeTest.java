@@ -21,28 +21,28 @@ package com.firebirdberlin.nightdream.ui;
 import org.junit.Assert;
 import org.junit.Test;
 
-public class PowerNapSwipeTest {
+public class TimerSwipeTest {
 
     @Test
-    public void testPowerNapMinutesCalculationSwipingRight() {
+    public void testTimerMinutesCalculationSwipingRight() {
         float startX = 150f;
         float endX = 850f;
 
         // At start (x = startX) -> 1 minute
-        int minAtStart = AlarmClockView.calculatePowerNapMinutes(startX, startX, endX, true);
+        int minAtStart = AlarmClockView.calculateTimerMinutes(startX, startX, endX, true);
         Assert.assertEquals(1, minAtStart);
 
         // At end (x = endX) -> 60 minutes
-        int minAtEnd = AlarmClockView.calculatePowerNapMinutes(endX, startX, endX, true);
+        int minAtEnd = AlarmClockView.calculateTimerMinutes(endX, startX, endX, true);
         Assert.assertEquals(60, minAtEnd);
 
         // Beyond end -> 60 minutes
-        int minBeyondEnd = AlarmClockView.calculatePowerNapMinutes(endX + 100f, startX, endX, true);
+        int minBeyondEnd = AlarmClockView.calculateTimerMinutes(endX + 100f, startX, endX, true);
         Assert.assertEquals(60, minBeyondEnd);
 
         // All intermediate values when swiping right must be multiples of 5 or 1 minute
         for (float x = startX; x <= endX; x += 10f) {
-            int mins = AlarmClockView.calculatePowerNapMinutes(x, startX, endX, true);
+            int mins = AlarmClockView.calculateTimerMinutes(x, startX, endX, true);
             Assert.assertTrue(mins >= 1 && mins <= 60);
             Assert.assertTrue("Value " + mins + " must be multiple of 5 or 1",
                     mins == 1 || mins % 5 == 0);
@@ -50,42 +50,42 @@ public class PowerNapSwipeTest {
     }
 
     @Test
-    public void testPowerNapMinutesCalculationSwipingLeft() {
+    public void testTimerMinutesCalculationSwipingLeft() {
         float startX = 150f;
         float endX = 850f;
 
         // At start (x = startX) -> 1 minute
-        int minAtStart = AlarmClockView.calculatePowerNapMinutes(startX, startX, endX, false);
+        int minAtStart = AlarmClockView.calculateTimerMinutes(startX, startX, endX, false);
         Assert.assertEquals(1, minAtStart);
 
         // At end (x = endX) -> 60 minutes
-        int minAtEnd = AlarmClockView.calculatePowerNapMinutes(endX, startX, endX, false);
+        int minAtEnd = AlarmClockView.calculateTimerMinutes(endX, startX, endX, false);
         Assert.assertEquals(60, minAtEnd);
 
         // Swiping left provides minute precision
-        int minMid = AlarmClockView.calculatePowerNapMinutes(startX + (endX - startX) * 0.5f,
+        int minMid = AlarmClockView.calculateTimerMinutes(startX + (endX - startX) * 0.5f,
                 startX, endX, false);
         Assert.assertEquals(31, minMid);
     }
 
     @Test
-    public void testPowerNapRemainingTimeFormatting() {
+    public void testTimerRemainingTimeFormatting() {
         // > 60 minutes: returns null (indicating show day and time as usual)
-        Assert.assertNull(formatPowerNapRemainingTime(61 * 60 * 1000L));
+        Assert.assertNull(formatTimerRemainingTime(61 * 60 * 1000L));
 
         // 5 to 60 minutes: show remaining minutes
-        Assert.assertEquals("60 min", formatPowerNapRemainingTime(60 * 60 * 1000L));
-        Assert.assertEquals("20 min", formatPowerNapRemainingTime(20 * 60 * 1000L));
-        Assert.assertEquals("5 min", formatPowerNapRemainingTime(5 * 60 * 1000L));
+        Assert.assertEquals("60 min", formatTimerRemainingTime(60 * 60 * 1000L));
+        Assert.assertEquals("20 min", formatTimerRemainingTime(20 * 60 * 1000L));
+        Assert.assertEquals("5 min", formatTimerRemainingTime(5 * 60 * 1000L));
 
         // < 5 minutes: count down with seconds
-        Assert.assertEquals("04:59", formatPowerNapRemainingTime(4 * 60 * 1000L + 59 * 1000L));
-        Assert.assertEquals("01:05", formatPowerNapRemainingTime(60 * 1000L + 5 * 1000L));
-        Assert.assertEquals("00:45", formatPowerNapRemainingTime(45 * 1000L));
-        Assert.assertEquals("00:00", formatPowerNapRemainingTime(0L));
+        Assert.assertEquals("04:59", formatTimerRemainingTime(4 * 60 * 1000L + 59 * 1000L));
+        Assert.assertEquals("01:05", formatTimerRemainingTime(60 * 1000L + 5 * 1000L));
+        Assert.assertEquals("00:45", formatTimerRemainingTime(45 * 1000L));
+        Assert.assertEquals("00:00", formatTimerRemainingTime(0L));
     }
 
-    private static String formatPowerNapRemainingTime(long remainingMs) {
+    private static String formatTimerRemainingTime(long remainingMs) {
         if (remainingMs <= 60 * 60 * 1000L) {
             long validRemainingMs = Math.max(0L, remainingMs);
             long totalSeconds = validRemainingMs / 1000;
