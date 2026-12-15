@@ -70,7 +70,11 @@ public class ClockLayoutContainer extends FrameLayout {
         factor *= clockLayout.getAbsScaleFactor();
         int new_width = (int) (clockLayout.getWidth() * factor);
         int new_height = (int) (clockLayout.getHeight() * factor);
-        if (factor > 0.5f && new_width < width && new_height < height) {
+        if (factor > 0.5f &&
+                ((new_width < width && new_height < height)
+                        || factor < clockLayout.getAbsScaleFactor()
+                )
+        ) {
             clockLayout.setScaleFactor(factor);
             keepClockWithinContainer(new_width, new_height, width, getHeight());
         }
