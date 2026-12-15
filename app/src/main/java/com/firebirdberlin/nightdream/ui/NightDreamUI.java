@@ -1003,6 +1003,7 @@ public class NightDreamUI {
     }
 
     private void updateRadioIconColor() {
+        if (radioIcon == null) return;
         int accentColor = getAccentColor();
         int textColor = getSecondaryColor();
         final boolean webRadioViewActive = bottomPanelLayout.isWebRadioViewActive();

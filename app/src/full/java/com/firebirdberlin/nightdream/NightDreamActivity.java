@@ -831,8 +831,10 @@ public class NightDreamActivity extends BillingHelperActivity
     }
 
     private void setupAlarmClockIcon() {
-        alarmClockIcon.setVisibility(View.VISIBLE);
-        Utility.setIconSize(this, alarmClockIcon);
+        if (alarmClockIcon != null) {
+            alarmClockIcon.setVisibility(View.VISIBLE);
+            Utility.setIconSize(this, alarmClockIcon);
+        }
     }
 
     private void setupNotificationActivityIcon() {
