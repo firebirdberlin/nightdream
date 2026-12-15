@@ -8,7 +8,7 @@
 
     <Preference
         app:iconSpaceReserved="false"
-        app:icon="@drawable/ic_faq"
+        app:icon="@drawable/ic_help"
         app:title="FAQ"
         app:summary="@string/frequently_asked_questions">
         <intent

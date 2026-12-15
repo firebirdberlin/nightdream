@@ -163,16 +163,6 @@ vi - Phong Nguyen"/>
 
         <Preference
             app:iconSpaceReserved="false"
-            app:icon="@drawable/ic_icons8"
-            app:key="about_icons8"
-            app:summary="icons8"
-            app:title="Icons">
-            <intent
-                android:action="android.intent.action.VIEW"
-                android:data="https://icons8.com"/>
-        </Preference>
-        <Preference
-            app:iconSpaceReserved="false"
             app:enabled="true"
             app:key="credits_nominatim"
             app:title="Nominatim OpenStreetMap"
