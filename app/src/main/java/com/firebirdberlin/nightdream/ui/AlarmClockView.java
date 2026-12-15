@@ -116,7 +116,14 @@ public class AlarmClockView extends View {
             if (isTimer() && isAlarmSet() && !alarmIsRunning()) {
                 postAlarmTime();
                 invalidate();
-                handler.postDelayed(timerTick, 1000);
+                long remainingMs = time != null ? time.getRemainingMillis() : 0L;
+                long delay = 0L;
+                if (remainingMs <= 5 * 60 * 1000L) {
+                    delay = Utility.millisUntil(1000L, 0L);
+                } else {
+                    delay = remainingMs % (60 * 1000L);
+                }
+                handler.postDelayed(timerTick, Math.max(1000L, delay));
             }
         }
     };
