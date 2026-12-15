@@ -61,17 +61,20 @@ public class AlarmClock extends RelativeLayout {
     private int customSecondaryColor = Color.parseColor("#C2C2C2");
     private boolean hasUserInteraction = false;
     private SimpleTime currentlyActiveAlarm = null;
+    private final OnTouchListener onTouchListener;
 
     public AlarmClock(Context context) {
         super(context);
-        alarmTimeTextView = new TextView(context); // initialize here to avoid final variable error
+        alarmTimeTextView = new TextView(context);
+        onTouchListener = createTouchListener();
         init(null);
     }
 
     @SuppressLint("ClickableViewAccessibility")
     public AlarmClock(Context context, AttributeSet attrs) {
         super(context, attrs);
-        alarmTimeTextView = new TextView(context); // initialize here to avoid final variable error
+        alarmTimeTextView = new TextView(context);
+        onTouchListener = createTouchListener();
         init(attrs);
     }
 
@@ -97,109 +100,7 @@ public class AlarmClock extends RelativeLayout {
         badgeBg.setCornerRadius(24f);
         alarmTimeTextView.setBackground(badgeBg);
         alarmTimeTextView.setHapticFeedbackEnabled(true);
-        alarmTimeTextView.setOnTouchListener(new OnTouchListener() {
-            final Handler handler = new Handler(Looper.getMainLooper());
-            boolean isLongPressed = false;
-            final Runnable longPress = () -> {
-                Log.d(TAG, "longPress triggered");
-                isLongPressed = true;
-                alarmTimeTextView.performHapticFeedback(
-                        HapticFeedbackConstants.LONG_PRESS,
-                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
-                );
-                VibrationHandler vibrationHandler = new VibrationHandler(getContext());
-                vibrationHandler.startOneShotVibration(150);
-            };
-            float startRawX = 0;
-            float startRawY = 0;
-            float max_move_seen = 0;
-            boolean hasMovedBeyondSlop = false;
-            long timestampDown = 0;
-            final float threshold = 0.50f;
-
-            @Override
-            public boolean onTouch(View view, MotionEvent motionEvent) {
-                if (AlarmHandlerService.alarmIsRunning() || !isClickable()) {
-                    return false;
-                }
-                int action = motionEvent.getAction();
-                float x = motionEvent.getX();
-                float rawX = motionEvent.getRawX();
-                float rawY = motionEvent.getRawY();
-                long now = System.currentTimeMillis();
-
-                switch (action) {
-                    case MotionEvent.ACTION_DOWN:
-                        Log.d(TAG, "DOWN:" + x);
-                        hasUserInteraction = true;
-                        timestampDown = now;
-                        startRawX = rawX;
-                        startRawY = rawY;
-                        max_move_seen = 0;
-                        hasMovedBeyondSlop = false;
-                        isLongPressed = false;
-                        handler.postDelayed(longPress, 500);
-
-                        break;
-                    case MotionEvent.ACTION_MOVE:
-                        Log.d(TAG, "MOVE:" + x);
-                        float deltaX = rawX - startRawX;
-                        float deltaY = rawY - startRawY;
-                        float totalDistance = (float) Math.hypot(deltaX, deltaY);
-                        int touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
-                        if (!isLongPressed && totalDistance > touchSlop) {
-                            hasMovedBeyondSlop = true;
-                            handler.removeCallbacks(longPress);
-                        }
-                        if (isLongPressed) {
-                            if (deltaX > 0.f) {
-                                alarmTimeTextView.setPadding((int) deltaX, 0, 0, 0);
-                                float alpha = deltaX / (threshold * alarmTimeTextView.getWidth());
-                                alarmTimeTextView.setAlpha(Math.max(0.f, 1.f - alpha));
-                            }
-                            if (deltaX > max_move_seen) {
-                                max_move_seen = deltaX;
-                            }
-                        }
-                        break;
-                    case MotionEvent.ACTION_UP:
-                        handler.removeCallbacks(longPress);
-                        Log.d(TAG, "UP:" + x);
-                        alarmTimeTextView.setAlpha(1.f);
-                        alarmTimeTextView.setPadding(0, 0, 0, 0);
-                        if (
-                                isLongPressed
-                                        && (rawX - startRawX) > threshold * alarmTimeTextView.getWidth()
-                        ) {
-                            //skip next alarm
-                            if (currentlyActiveAlarm != null) {
-                                SqliteIntentService.skipAlarm(getContext(), currentlyActiveAlarm);
-                            }
-                        } else if (
-                                !isLongPressed
-                                        && !hasMovedBeyondSlop
-                                        && now - timestampDown < 500
-                        ) {
-                            // treat as click
-                            SetAlarmClockActivity.start(getContext());
-                        }
-                        isLongPressed = false;
-                        hasMovedBeyondSlop = false;
-                        hasUserInteraction = false;
-                        break;
-                    case MotionEvent.ACTION_CANCEL:
-                        handler.removeCallbacks(longPress);
-                        Log.d(TAG, "CANCEL:" + x);
-                        alarmTimeTextView.setAlpha(1.f);
-                        alarmTimeTextView.setPadding(0, 0, 0, 0);
-                        isLongPressed = false;
-                        hasMovedBeyondSlop = false;
-                        hasUserInteraction = false;
-                        break;
-                }
-                return false;
-            }
-        });
+        alarmTimeTextView.setOnTouchListener(onTouchListener);
         LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
         lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
         lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
@@ -354,5 +255,111 @@ public class AlarmClock extends RelativeLayout {
 
     public AlarmClockView getAlarmClockView() {
         return alarmClockView;
+    }
+
+    private OnTouchListener createTouchListener() {
+        return new OnTouchListener() {
+            final Handler handler = new Handler(Looper.getMainLooper());
+            boolean isLongPressed = false;
+            final Runnable longPress = () -> {
+                Log.d(TAG, "longPress triggered");
+                isLongPressed = true;
+                alarmTimeTextView.performHapticFeedback(
+                        HapticFeedbackConstants.LONG_PRESS,
+                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+                );
+                VibrationHandler vibrationHandler = new VibrationHandler(getContext());
+                vibrationHandler.startOneShotVibration(150);
+            };
+            float startRawX = 0;
+            float startRawY = 0;
+            float max_move_seen = 0;
+            boolean hasMovedBeyondSlop = false;
+            long timestampDown = 0;
+            final float threshold = 0.50f;
+
+            @Override
+            public boolean onTouch(View view, MotionEvent motionEvent) {
+                if (AlarmHandlerService.alarmIsRunning() || !isClickable()) {
+                    return false;
+                }
+                int action = motionEvent.getAction();
+                float x = motionEvent.getX();
+                float rawX = motionEvent.getRawX();
+                float rawY = motionEvent.getRawY();
+                long now = System.currentTimeMillis();
+
+                switch (action) {
+                    case MotionEvent.ACTION_DOWN:
+                        Log.d(TAG, "DOWN:" + x);
+                        hasUserInteraction = true;
+                        timestampDown = now;
+                        startRawX = rawX;
+                        startRawY = rawY;
+                        max_move_seen = 0;
+                        hasMovedBeyondSlop = false;
+                        isLongPressed = false;
+                        handler.postDelayed(longPress, 500);
+
+                        break;
+                    case MotionEvent.ACTION_MOVE:
+                        Log.d(TAG, "MOVE:" + x);
+                        float deltaX = rawX - startRawX;
+                        float deltaY = rawY - startRawY;
+                        float totalDistance = (float) Math.hypot(deltaX, deltaY);
+                        int touchSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                        if (!isLongPressed && totalDistance > touchSlop) {
+                            hasMovedBeyondSlop = true;
+                            handler.removeCallbacks(longPress);
+                        }
+                        if (isLongPressed) {
+                            if (deltaX > 0.f) {
+                                alarmTimeTextView.setPadding((int) deltaX, 0, 0, 0);
+                                float alpha = deltaX / (threshold * alarmTimeTextView.getWidth());
+                                alarmTimeTextView.setAlpha(Math.max(0.f, 1.f - alpha));
+                            }
+                            if (deltaX > max_move_seen) {
+                                max_move_seen = deltaX;
+                            }
+                        }
+                        break;
+                    case MotionEvent.ACTION_UP:
+                        handler.removeCallbacks(longPress);
+                        Log.d(TAG, "UP:" + x);
+                        alarmTimeTextView.setAlpha(1.f);
+                        alarmTimeTextView.setPadding(0, 0, 0, 0);
+                        if (
+                                isLongPressed
+                                        && (rawX - startRawX) > threshold * alarmTimeTextView.getWidth()
+                        ) {
+                            //skip next alarm
+                            if (currentlyActiveAlarm != null) {
+                                SqliteIntentService.skipAlarm(getContext(), currentlyActiveAlarm);
+                            }
+                        } else if (
+                                !isLongPressed
+                                        && !hasMovedBeyondSlop
+                                        && now - timestampDown < 500
+                        ) {
+                            // treat as click
+                            SetAlarmClockActivity.start(getContext());
+                        }
+                        isLongPressed = false;
+                        hasMovedBeyondSlop = false;
+                        hasUserInteraction = false;
+                        break;
+                    case MotionEvent.ACTION_CANCEL:
+                        handler.removeCallbacks(longPress);
+                        Log.d(TAG, "CANCEL:" + x);
+                        alarmTimeTextView.setAlpha(1.f);
+                        alarmTimeTextView.setPadding(0, 0, 0, 0);
+                        isLongPressed = false;
+                        hasMovedBeyondSlop = false;
+                        hasUserInteraction = false;
+                        break;
+                }
+                return false;
+            }
+        };
     }
 }
