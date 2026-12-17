@@ -1743,6 +1743,9 @@ public class NightDreamUI {
         setAlpha(bottomPanelLayout, 1.f, 250);
         bottomPanelLayout.postDelayed(this::moveClockOutOfTheWay, 100);
         setupAlarmClock();
+        if (alarmClock != null) {
+            alarmClock.enlargeAlarmLabelTemporarily();
+        }
         if (AlarmHandlerService.alarmIsRunning()) {
             blinkIfLocked();
         }

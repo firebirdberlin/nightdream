@@ -63,7 +63,8 @@ public class BottomPanelLayout extends FrameLayout {
     }
 
     public int getPanelHeight() {
-        return Utility.dpToPx(context, 60);
+        int heightDp = Utility.hasLargeScreenHeight(context) ? 120 : 60;
+        return Utility.dpToPx(context, heightDp);
     }
 
     final private Handler handler = new Handler(Looper.getMainLooper());

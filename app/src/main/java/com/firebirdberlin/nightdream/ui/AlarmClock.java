@@ -18,6 +18,7 @@
 
 package com.firebirdberlin.nightdream.ui;
 
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.res.ColorStateList;
@@ -56,7 +57,17 @@ import com.firebirdberlin.nightdream.services.SqliteIntentService;
 
 public class AlarmClock extends RelativeLayout {
     private static final String TAG = AlarmClock.class.getSimpleName();
+    private static final float ALARM_TEXT_SIZE_DEFAULT_SP = 32f;
+    private static final float ALARM_TEXT_SIZE_LARGE_SP = 64f;
+    private static final long ENLARGE_DURATION_MS = 15000L;
+    private static final long TEXT_SIZE_ANIM_DURATION_MS = 250L;
+
     private final TextView alarmTimeTextView;
+    private float currentTextSizeSp = ALARM_TEXT_SIZE_DEFAULT_SP;
+    private ValueAnimator textSizeAnimator;
+    private final Handler textSizeHandler = new Handler(Looper.getMainLooper());
+    private final Runnable shrinkAlarmLabelRunnable =
+            () -> animateAlarmTextSize(ALARM_TEXT_SIZE_DEFAULT_SP);
     protected AlarmClockView alarmClockView;
     private int customSecondaryColor = Color.parseColor("#C2C2C2");
     private boolean hasUserInteraction = false;
@@ -92,7 +103,10 @@ public class AlarmClock extends RelativeLayout {
         alarmTimeTextView.setHorizontallyScrolling(true);
         alarmTimeTextView.setSingleLine();
 
-        alarmTimeTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 32);
+        currentTextSizeSp = Utility.hasLargeScreenHeight(getContext())
+                ? ALARM_TEXT_SIZE_LARGE_SP
+                : ALARM_TEXT_SIZE_DEFAULT_SP;
+        alarmTimeTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentTextSizeSp);
         alarmTimeTextView.setShadowLayer(8f, 2f, 2f, Color.BLACK);
         alarmTimeTextView.setPadding(32, 16, 32, 16);
         GradientDrawable badgeBg = new GradientDrawable();
@@ -145,6 +159,10 @@ public class AlarmClock extends RelativeLayout {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         AppEventBus.removeListener(eventListener);
+        textSizeHandler.removeCallbacks(shrinkAlarmLabelRunnable);
+        if (textSizeAnimator != null) {
+            textSizeAnimator.cancel();
+        }
     }
 
     public void setLocked(boolean on) {
@@ -361,5 +379,30 @@ public class AlarmClock extends RelativeLayout {
                 return false;
             }
         };
+    }
+
+    public void enlargeAlarmLabelTemporarily() {
+        if (Utility.hasLargeScreenHeight(getContext())) {
+            return;
+        }
+        textSizeHandler.removeCallbacks(shrinkAlarmLabelRunnable);
+        animateAlarmTextSize(ALARM_TEXT_SIZE_LARGE_SP);
+        textSizeHandler.postDelayed(shrinkAlarmLabelRunnable, ENLARGE_DURATION_MS);
+    }
+
+    private void animateAlarmTextSize(float targetSizeSp) {
+        if (textSizeAnimator != null) {
+            textSizeAnimator.cancel();
+        }
+        if (Math.abs(currentTextSizeSp - targetSizeSp) < 0.1f) {
+            return;
+        }
+        textSizeAnimator = ValueAnimator.ofFloat(currentTextSizeSp, targetSizeSp);
+        textSizeAnimator.setDuration(TEXT_SIZE_ANIM_DURATION_MS);
+        textSizeAnimator.addUpdateListener(animation -> {
+            currentTextSizeSp = (float) animation.getAnimatedValue();
+            alarmTimeTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentTextSizeSp);
+        });
+        textSizeAnimator.start();
     }
 }
