@@ -125,6 +125,9 @@ public class BottomPanelLayout extends FrameLayout {
         view = new AlarmClock(context);
         AlarmClockViewModel.observeNextAlarm(context, nextAlarm -> {
             nextAlarmTime = nextAlarm;
+            if (view != null) {
+                view.updateTime(nextAlarm);
+            }
             if (nextAlarm != null) {
                 Log.d(TAG, "next alarm: " + nextAlarm);
 

@@ -41,6 +41,7 @@ import android.view.ViewConfiguration;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.firebirdberlin.nightdream.R;
@@ -59,7 +60,7 @@ public class AlarmClock extends RelativeLayout {
     private static final String TAG = AlarmClock.class.getSimpleName();
     private static final float ALARM_TEXT_SIZE_DEFAULT_SP = 32f;
     private static final float ALARM_TEXT_SIZE_LARGE_SP = 64f;
-    private static final long ENLARGE_DURATION_MS = 15000L;
+    private static final long ENLARGE_DURATION_MS = 5000L;
     private static final long TEXT_SIZE_ANIM_DURATION_MS = 250L;
 
     private final TextView alarmTimeTextView;
@@ -103,9 +104,7 @@ public class AlarmClock extends RelativeLayout {
         alarmTimeTextView.setHorizontallyScrolling(true);
         alarmTimeTextView.setSingleLine();
 
-        currentTextSizeSp = Utility.hasLargeScreenHeight(getContext())
-                ? ALARM_TEXT_SIZE_LARGE_SP
-                : ALARM_TEXT_SIZE_DEFAULT_SP;
+        currentTextSizeSp = ALARM_TEXT_SIZE_DEFAULT_SP;
         alarmTimeTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentTextSizeSp);
         alarmTimeTextView.setShadowLayer(8f, 2f, 2f, Color.BLACK);
         alarmTimeTextView.setPadding(32, 16, 32, 16);
@@ -137,22 +136,27 @@ public class AlarmClock extends RelativeLayout {
         if (event instanceof OnAlarmSet || event instanceof OnAlarmDeleted) {
             post(() -> {
                 if (event instanceof OnAlarmSet) {
-                    currentlyActiveAlarm = ((OnAlarmSet) event).entry;
+                    updateTime(((OnAlarmSet) event).entry);
                 } else {
-                    currentlyActiveAlarm = null;
-                }
-                if (alarmClockView != null) {
-                    alarmClockView.updateTime(currentlyActiveAlarm);
+                    updateTime(null);
                 }
             });
         }
     };
+
+    public void updateTime(@Nullable SimpleTime time) {
+        currentlyActiveAlarm = time;
+        if (alarmClockView != null) {
+            alarmClockView.updateTime(currentlyActiveAlarm);
+        }
+    }
 
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         AppEventBus.addListener(eventListener);
         SqliteIntentService.broadcastAlarm(getContext());
+        textSizeHandler.postDelayed(shrinkAlarmLabelRunnable, ENLARGE_DURATION_MS);
     }
 
     @Override
@@ -382,9 +386,6 @@ public class AlarmClock extends RelativeLayout {
     }
 
     public void enlargeAlarmLabelTemporarily() {
-        if (Utility.hasLargeScreenHeight(getContext())) {
-            return;
-        }
         textSizeHandler.removeCallbacks(shrinkAlarmLabelRunnable);
         animateAlarmTextSize(ALARM_TEXT_SIZE_LARGE_SP);
         textSizeHandler.postDelayed(shrinkAlarmLabelRunnable, ENLARGE_DURATION_MS);
