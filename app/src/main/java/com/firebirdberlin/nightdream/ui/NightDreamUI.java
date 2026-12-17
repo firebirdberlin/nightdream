@@ -407,8 +407,8 @@ public class NightDreamUI {
             }
 
             @Override
-            public boolean onSingleTapUp(@NonNull MotionEvent e) {
-                Log.w(TAG, "single tap up");
+            public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
+                Log.d(TAG, "onSingleTapConfirmed()");
 
                 showAlarmClock();
                 resetAlarmClockHideDelay();

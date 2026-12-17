@@ -218,7 +218,6 @@ public class NightDreamActivity extends BillingHelperActivity
         }
     };
     private final LocationListener locationListener = new LocationListener() {
-
         @Override
         public void onLocationChanged(@NonNull final Location location) {
             if ((mySettings.getLocation().getLongitude() != location.getLongitude()) ||
