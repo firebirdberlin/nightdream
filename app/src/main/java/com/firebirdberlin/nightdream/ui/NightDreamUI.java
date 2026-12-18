@@ -412,9 +412,10 @@ public class NightDreamUI {
 
                 showAlarmClock();
                 resetAlarmClockHideDelay();
-
                 if (AlarmHandlerService.alarmIsRunning() && !settings.stopAlarmWithSlider) {
                     alarmClock.snooze();
+                } else if (alarmClock != null) {
+                    alarmClock.enlargeAlarmLabelTemporarily();
                 }
 
                 removeCallbacks(hideBrightnessLevel);
@@ -1743,9 +1744,6 @@ public class NightDreamUI {
         setAlpha(bottomPanelLayout, 1.f, 250);
         bottomPanelLayout.postDelayed(this::moveClockOutOfTheWay, 100);
         setupAlarmClock();
-        if (alarmClock != null) {
-            alarmClock.enlargeAlarmLabelTemporarily();
-        }
         if (AlarmHandlerService.alarmIsRunning()) {
             blinkIfLocked();
         }
