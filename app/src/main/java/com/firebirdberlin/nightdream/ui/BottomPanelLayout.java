@@ -30,10 +30,14 @@ import androidx.annotation.NonNull;
 
 import com.firebirdberlin.nightdream.Settings;
 import com.firebirdberlin.nightdream.Utility;
+import com.firebirdberlin.nightdream.events.AppEventBus;
+import com.firebirdberlin.nightdream.events.OnAlarmStopped;
+import com.firebirdberlin.nightdream.models.SimpleTime;
 import com.firebirdberlin.nightdream.services.AlarmHandlerService;
 import com.firebirdberlin.nightdream.services.RadioStreamService;
-import com.firebirdberlin.nightdream.models.SimpleTime;
 import com.firebirdberlin.nightdream.viewmodels.AlarmClockViewModel;
+
+import java.util.function.Consumer;
 
 
 public class BottomPanelLayout extends FrameLayout {
@@ -145,9 +149,31 @@ public class BottomPanelLayout extends FrameLayout {
         });
     }
 
+    private final Consumer<Object> eventListener = event -> {
+        if (event instanceof OnAlarmStopped) {
+            post(() -> {
+                if (RadioStreamService.isRunning) {
+                    Settings settings = new Settings(getContext());
+                    if (settings.keepRadioStreamRunning) {
+                        setActivePanel(Panel.WEB_RADIO);
+                    }
+                } else {
+                    setup();
+                }
+            });
+        }
+    };
+
+    @Override
+    public void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        AppEventBus.addListener(eventListener);
+    }
+
     @Override
     public void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        AppEventBus.removeListener(eventListener);
         handler.removeCallbacks(hidePanel);
         handler.removeCallbacks(reevaluatePanelRunnable);
         handler.removeCallbacks(showTickerAfterDelay);
