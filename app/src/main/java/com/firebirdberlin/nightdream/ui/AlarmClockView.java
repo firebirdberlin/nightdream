@@ -65,6 +65,7 @@ import com.firebirdberlin.nightdream.services.SqliteIntentService;
 import java.util.Calendar;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 
 public class AlarmClockView extends View {
@@ -147,7 +148,7 @@ public class AlarmClockView extends View {
         init();
     }
 
-    private final java.util.function.Consumer<Object> eventListener = event -> {
+    private final Consumer<Object> eventListener = event -> {
         if (event instanceof OnAlarmStarted || event instanceof OnAlarmStopped) {
             post(() -> {
                 handler.removeCallbacks(blink);

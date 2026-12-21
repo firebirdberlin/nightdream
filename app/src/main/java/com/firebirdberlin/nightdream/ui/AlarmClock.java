@@ -55,6 +55,8 @@ import com.firebirdberlin.nightdream.repositories.VibrationHandler;
 import com.firebirdberlin.nightdream.services.AlarmHandlerService;
 import com.firebirdberlin.nightdream.services.SqliteIntentService;
 
+import java.util.function.Consumer;
+
 
 public class AlarmClock extends RelativeLayout {
     private static final String TAG = AlarmClock.class.getSimpleName();
@@ -132,11 +134,12 @@ public class AlarmClock extends RelativeLayout {
         });
     }
 
-    private final java.util.function.Consumer<Object> eventListener = event -> {
+    private final Consumer<Object> eventListener = event -> {
         if (event instanceof OnAlarmSet || event instanceof OnAlarmDeleted) {
             post(() -> {
                 if (event instanceof OnAlarmSet) {
-                    updateTime(((OnAlarmSet) event).entry);
+                    SimpleTime entry = ((OnAlarmSet) event).entry;
+                    updateTime(entry);
                 } else {
                     updateTime(null);
                 }
@@ -155,7 +158,8 @@ public class AlarmClock extends RelativeLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         AppEventBus.addListener(eventListener);
-        SqliteIntentService.broadcastAlarm(getContext());
+        alarmTimeTextView.post(() -> SqliteIntentService.broadcastAlarm(getContext()));
+        alarmTimeTextView.setSelected(true);
         textSizeHandler.postDelayed(shrinkAlarmLabelRunnable, ENLARGE_DURATION_MS);
     }
 
@@ -232,7 +236,9 @@ public class AlarmClock extends RelativeLayout {
 
     private void updateLabel() {
         LayoutParams lp = (LayoutParams) alarmTimeTextView.getLayoutParams();
-        if (lp == null) return;
+        if (lp == null) {
+            return;
+        }
         lp.addRule(RelativeLayout.CENTER_HORIZONTAL);
         lp.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
 
@@ -251,7 +257,9 @@ public class AlarmClock extends RelativeLayout {
             }
         }
         alarmTimeTextView.setLayoutParams(lp);
+        alarmTimeTextView.setSelected(true);
         alarmTimeTextView.requestLayout();
+        alarmTimeTextView.invalidate();
     }
 
     public void snooze() {
@@ -264,7 +272,6 @@ public class AlarmClock extends RelativeLayout {
 
     public void setPaddingHorizontal(int paddingHorizontal) {
         alarmClockView.setPaddingHorizontal(paddingHorizontal);
-        alarmTimeTextView.setMaxWidth(getWidth() - 2 * alarmClockView.touch_zone_radius);
     }
 
     public boolean isTimerMode() {
@@ -403,6 +410,7 @@ public class AlarmClock extends RelativeLayout {
         textSizeAnimator.addUpdateListener(animation -> {
             currentTextSizeSp = (float) animation.getAnimatedValue();
             alarmTimeTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentTextSizeSp);
+            alarmTimeTextView.setSelected(true);
         });
         textSizeAnimator.start();
     }
