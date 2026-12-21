@@ -56,6 +56,7 @@ import org.json.JSONException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -82,7 +83,7 @@ public class Settings {
     public final static int WIND_DIRECTION_ICON_HEADING = DirectionIconView.MODE_HEADING;
     public final static int WIND_DIRECTION_ICON_ORIGIN = DirectionIconView.MODE_ORIGIN;
 
-    private final static String TAG = "NightDream.Settings";
+    private static final String TAG = Settings.class.getSimpleName();
     private static final String FAVORITE_RADIO_STATIONS_KEY = "favoriteRadioStations";
     private boolean activateDoNotDisturb = false;
     public boolean activateDoNotDisturbAllowPriority = true;
@@ -116,9 +117,9 @@ public class Settings {
     public int windDirectionIconMode = WIND_DIRECTION_ICON_HEADING;
     public boolean showPollen = false;
     private boolean useDeviceLock = false;
-    public boolean stopAlarmOnTap = true;
+    public boolean stopAlarmOnTap = false;
     public boolean stopAlarmOnLongPress = false;
-    public boolean stopAlarmWithSlider = false;
+    public boolean stopAlarmWithSlider = true;
     public boolean useAlarmSwipeGesture = false;
     public static final String ALARM_SWIPE_MODE_ALARM = "alarm";
     public static final String ALARM_SWIPE_MODE_TIMER = "timer";
@@ -606,13 +607,14 @@ public class Settings {
 
         weatherEntry = getWeatherEntry();
 
-        HashSet<String> defaultOptions = new HashSet<>(Arrays.asList("0", "1"));
+        HashSet<String> defaultOptions = new HashSet<>(Collections.singleton("2"));
         if (mContext != null) {
             try {
                 defaultOptions = new HashSet<>(Arrays.asList(
                         mContext.getResources().getStringArray(R.array.optionsStopAlarmsValuesDefault)
                 ));
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
         Set<String> optionsStopAlarms = settings.getStringSet("optionsStopAlarms", defaultOptions);
         stopAlarmOnTap = optionsStopAlarms.contains("0");

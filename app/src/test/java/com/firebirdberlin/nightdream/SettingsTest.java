@@ -199,4 +199,14 @@ public class SettingsTest {
             java.util.Locale.setDefault(defaultLocale);
         }
     }
+
+    @Test
+    public void testDefaultStopAlarmOptionIsSlider() {
+        TestSharedPreferences prefs = new TestSharedPreferences();
+        Settings settings = new Settings(prefs);
+
+        Assert.assertFalse(settings.stopAlarmOnTap);
+        Assert.assertFalse(settings.stopAlarmOnLongPress);
+        Assert.assertTrue(settings.stopAlarmWithSlider);
+    }
 }
