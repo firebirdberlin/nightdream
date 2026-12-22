@@ -1,0 +1,4 @@
+✨ Weather: Added Open-Meteo provider for noGms
+📅 Calendar: Layout support in widget & live event sync
+🎵 Radio & Alarms: Slider default stop mode & silent radio fallback
+🛠️ UI & Stability: Vector icons & bug fixes
