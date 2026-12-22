@@ -20,6 +20,7 @@ package com.firebirdberlin.nightdream.services;
 
 import android.content.Context;
 import android.location.Location;
+import android.os.UserManager;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -37,6 +38,7 @@ import com.firebirdberlin.nightdream.Utility;
 import com.firebirdberlin.openweathermapapi.BrightSkyApi;
 import com.firebirdberlin.openweathermapapi.GeocoderApi;
 import com.firebirdberlin.openweathermapapi.MetNoApi;
+import com.firebirdberlin.openweathermapapi.OpenMeteoApi;
 import com.firebirdberlin.openweathermapapi.OpenWeatherMapApi;
 import com.firebirdberlin.openweathermapapi.models.City;
 import com.firebirdberlin.openweathermapapi.models.WeatherEntry;
@@ -52,6 +54,10 @@ public class DownloadWeatherService extends Worker {
 
     public static void start(Context context, Settings settings) {
         Log.d(TAG, "start");
+        UserManager userManager = (UserManager) context.getSystemService(Context.USER_SERVICE);
+        if (userManager != null && !userManager.isUserUnlocked()) {
+            return;
+        }
         if (!shallUpdateWeatherData(context, settings)) {
             return;
         }
@@ -100,6 +106,10 @@ public class DownloadWeatherService extends Worker {
     }
 
     public void stopWorker(Context context) {
+        UserManager userManager = (UserManager) context.getSystemService(Context.USER_SERVICE);
+        if (userManager != null && !userManager.isUserUnlocked()) {
+            return;
+        }
         WorkManager.getInstance(context).cancelAllWorkByTag(TAG);
     }
 
@@ -132,6 +142,11 @@ public class DownloadWeatherService extends Worker {
             case MET_NO:
                 if (city != null) {
                     entry = MetNoApi.fetchCurrentWeatherData(getApplicationContext(),city);
+                }
+                break;
+            case OPEN_METEO:
+                if (city != null) {
+                    entry = OpenMeteoApi.fetchCurrentWeatherData(getApplicationContext(), city);
                 }
                 break;
             case OPEN_WEATHER_MAP:

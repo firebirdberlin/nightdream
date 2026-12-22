@@ -166,12 +166,19 @@ public class WeatherGraphView extends View {
     public void setEntries(@Nullable List<WeatherEntry> weatherEntries, int temperatureUnit,
                            boolean showApparentTemperature) {
         this.entries.clear();
+        boolean hasApparent = false;
         if (weatherEntries != null) {
             this.entries.addAll(weatherEntries);
             this.entries.sort((a, b) -> Long.compare(a.timestamp, b.timestamp));
+            for (WeatherEntry entry : this.entries) {
+                if (entry.apparentTemperature > 0.f) {
+                    hasApparent = true;
+                    break;
+                }
+            }
         }
         this.temperatureUnit = temperatureUnit;
-        this.showApparentTemperature = showApparentTemperature;
+        this.showApparentTemperature = hasApparent;
 
         updateTimeLabels();
         invalidate();

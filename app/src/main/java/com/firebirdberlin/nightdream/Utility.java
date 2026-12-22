@@ -1230,4 +1230,10 @@ public class Utility {
             Log.e(TAG, "Failed to send PendingIntent", e);
         }
     }
+
+    public static boolean hasLargeScreenHeight(@androidx.annotation.NonNull Context context) {
+        int currentHeight = context.getResources().getConfiguration().screenHeightDp;
+        Log.d(TAG, "hasLargeScreenHeight: " + currentHeight);
+        return currentHeight >= 600;
+    }
 }

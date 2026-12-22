@@ -122,6 +122,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
     private static String streamURL = "";
     private static long muteDelayInMillis = 0;
     private static MediaSession mediaSession;
+    private boolean startForegroundFailed = false;
     final private Handler handler = new Handler(Looper.getMainLooper());
     private final IntentFilter myNoisyAudioStreamIntentFilter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
     long fadeInDelay = 50;
@@ -290,7 +291,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         startForegroundSafe(note);
     }
 
-    private void startForegroundSafe(Notification note) {
+    private boolean startForegroundSafe(Notification note) {
         try {
             int foregroundServiceType = 0;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -302,8 +303,12 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
                     note,
                     foregroundServiceType
             );
+            startForegroundFailed = false;
+            return true;
         } catch (Exception e) {
             Log.e(TAG, "Failed to start foreground service", e);
+            startForegroundFailed = true;
+            return false;
         }
     }
 
@@ -322,6 +327,21 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         }
     };
 
+    private final Runnable bufferingTimeout = new Runnable() {
+        @Override
+        public void run() {
+            handler.removeCallbacks(bufferingTimeout);
+            if (alarmIsRunning) {
+                stopSelf();
+                startFallbackAlarm();
+                Toast.makeText(getApplicationContext(), getString(R.string.radio_stream_failure), Toast.LENGTH_SHORT).show();
+            } else {
+                stopSelf();
+                Toast.makeText(getApplicationContext(), getString(R.string.radio_stream_failure), Toast.LENGTH_SHORT).show();
+            }
+        }
+    };
+
     private void enableMediaSession() {
         Log.d(TAG, "enableMediaSession()");
         if (exoPlayer == null || mediaSession != null) return;
@@ -331,7 +351,11 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        Log.d(TAG, "onStartCommand() called. Action: " + intent.getAction());
+        Log.d(TAG, "onStartCommand() called. Action: " + (intent != null ? intent.getAction() : "null"));
+        if (intent == null) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         settings = new Settings(this);
         isRunning = true;
         mRadioStreamService = this;
@@ -343,6 +367,21 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
 
         alarmTime = null;
         Bundle extras = intent.getExtras();
+        if (extras != null) {
+            alarmTime = new SimpleTime(extras);
+        }
+
+        if (startForegroundFailed) {
+            Log.w(TAG, "Foreground service start failed previously due to background restriction.");
+            if (streamingMode == StreamingMode.ALARM || (action != null && action.equals(ACTION_START))) {
+                AlarmService.startAlarm(getApplicationContext(), alarmTime);
+            } else {
+                Toast.makeText(getApplicationContext(), getString(R.string.radio_stream_failure), Toast.LENGTH_SHORT).show();
+            }
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
         if (action != null) {
             switch (action) {
                 case ACTION_START:
@@ -469,6 +508,16 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         streamURL = "";
         iconRadio = BitmapFactory.decodeResource(getResources(), R.drawable.ic_radio);
 
+        if (!Utility.hasNetworkConnection(this)) {
+            Log.w(TAG, "No network connection available.");
+            if (alarmIsRunning) {
+                startFallbackAlarm();
+            }
+            Toast.makeText(this, getString(R.string.radio_stream_failure), Toast.LENGTH_SHORT).show();
+            stopSelf();
+            return;
+        }
+
         if (radioStationIndex > -1) {
             FavoriteRadioStations stations = settings.getFavoriteRadioStations();
             if (stations != null) {
@@ -543,6 +592,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         handler.removeCallbacks(fadeIn);
         handler.removeCallbacks(fadeOut);
         handler.removeCallbacks(timeout);
+        handler.removeCallbacks(bufferingTimeout);
         handler.removeCallbacks(startSleep);
         stopPlaying();
         if (myNoisyAudioStreamReceiver != null) {
@@ -606,8 +656,9 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         if (exoPlayer == null) {
             Log.d(TAG, "init exoPlayer");
 
+            int usage = (currentStreamType == AudioManager.STREAM_ALARM) ? C.USAGE_ALARM : C.USAGE_MEDIA;
             AudioAttributes audioAttributes = new AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
+                    .setUsage(usage)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build();
 
@@ -683,6 +734,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         switch (state) {
             case ExoPlayer.STATE_READY:
                 Log.d(TAG, "The player is able to immediately play from its current position.");
+                handler.removeCallbacks(bufferingTimeout);
 
                 AppEventBus.publish(new OnRadioStreamReadyForPlayback(radioStationIndex));
                 currentVolume = 0.f;
@@ -698,9 +750,19 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
             case ExoPlayer.STATE_ENDED:
                 Log.d(TAG, "The player finished playing all media");
                 handler.removeCallbacks(fadeIn);
+                handler.removeCallbacks(bufferingTimeout);
+                if (alarmIsRunning) {
+                    stopSelf();
+                    startFallbackAlarm();
+                    Toast.makeText(getApplicationContext(), getString(R.string.radio_stream_failure), Toast.LENGTH_SHORT).show();
+                } else {
+                    stopSelf();
+                }
                 break;
             case Player.STATE_BUFFERING:
                 updateNotification(getResources().getString(R.string.radio_connecting));
+                handler.removeCallbacks(bufferingTimeout);
+                handler.postDelayed(bufferingTimeout, 61000L);
                 break;
             case Player.STATE_IDLE:
                 break;
@@ -768,6 +830,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         Log.d(TAG, "stopPlaying()");
 
         handler.removeCallbacks(timeout);
+        handler.removeCallbacks(bufferingTimeout);
         handler.removeCallbacks(fadeIn);
         handler.removeCallbacks(fadeOut);
         handler.removeCallbacks(startSleep);

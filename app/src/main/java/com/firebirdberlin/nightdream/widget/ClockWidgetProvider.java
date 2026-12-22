@@ -32,7 +32,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.location.Location;
-import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -163,6 +162,7 @@ public class ClockWidgetProvider extends AppWidgetProvider {
         clockLayout.showPollenExposure(false);
         clockLayout.showMediaStyleLayout(false);
         clockLayout.setWeatherIconSizeFactor(settings.getWeatherIconSizeFactor(clockLayoutId));
+        clockLayout.showCalendarEvents(settings.getShowCalendarEvents(clockLayoutId));
 
         if (settings.shallShowWeather()) {
             if (settings.getWeatherAutoLocationEnabled()) {
@@ -229,6 +229,12 @@ public class ClockWidgetProvider extends AppWidgetProvider {
             width = dimension.maxWidth;
             height = dimension.minHeight;
         }
+        if (width <= 0) {
+            width = 200;
+        }
+        if (height <= 0) {
+            height = 200;
+        }
 
         return new Dimension(width, height);
     }
@@ -271,6 +277,9 @@ public class ClockWidgetProvider extends AppWidgetProvider {
         // called when first widget instance is put to home screen
         super.onEnabled(context);
         Log.i(TAG, "onEnabled");
+        if (mAlarmManager == null) {
+            mAlarmManager = ContextCompat.getSystemService(context, AlarmManager.class);
+        }
         scheduleUpdateClock(context, AppWidgetManager.getInstance(context).getAppWidgetIds(getComponentName(context)));
     }
 
@@ -279,8 +288,13 @@ public class ClockWidgetProvider extends AppWidgetProvider {
         // when last instance was removed
         super.onDisabled(context);
         Log.i(TAG, "onDisabled");
+        if (mAlarmManager == null) {
+            mAlarmManager = ContextCompat.getSystemService(context, AlarmManager.class);
+        }
         PendingIntent pendingIntent = getUpdateIntent(context, null);
-        mAlarmManager.cancel(pendingIntent);
+        if (mAlarmManager != null) {
+            mAlarmManager.cancel(pendingIntent);
+        }
     }
 
     PendingIntent getUpdateIntent(Context context, int[] widgetIds) {
@@ -297,6 +311,9 @@ public class ClockWidgetProvider extends AppWidgetProvider {
 
         if (appWidgetIds == null) {
             appWidgetIds = appWidgetManager.getAppWidgetIds(getComponentName(context));
+        }
+        if (mAlarmManager == null) {
+            mAlarmManager = ContextCompat.getSystemService(context, AlarmManager.class);
         }
         scheduleUpdateClock(context, appWidgetIds);
 
@@ -318,6 +335,10 @@ public class ClockWidgetProvider extends AppWidgetProvider {
 
     private void scheduleUpdateClock(Context context, int[] widgetIds) {
         Log.d(TAG, "scheduleUpdateClock()");
+
+        if (mAlarmManager == null) {
+            mAlarmManager = ContextCompat.getSystemService(context, AlarmManager.class);
+        }
 
         Calendar calendar = Calendar.getInstance();
         calendar.set(Calendar.SECOND, 0);
@@ -471,13 +492,15 @@ public class ClockWidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        Log.d(TAG,"onReceive(): "+intent.getAction());
+        Log.d(TAG, "onReceive(): " + intent.getAction());
 
         mAlarmManager = ContextCompat.getSystemService(context, AlarmManager.class);
-        if (Intent.ACTION_TIME_CHANGED.equals(intent.getAction()))
+        if (Intent.ACTION_TIME_CHANGED.equals(intent.getAction())
+                || Intent.ACTION_CONFIGURATION_CHANGED.equals(intent.getAction())) {
             onUpdate(context, AppWidgetManager.getInstance(context), null);
-        else
+        } else {
             super.onReceive(context, intent);
+        }
     }
 
 }

@@ -18,38 +18,49 @@
 
 package com.firebirdberlin.nightdream;
 
-import android.annotation.TargetApi;
 import android.content.Context;
-import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.service.dreams.DreamService;
+import android.util.Log;
 
-@TargetApi(Build.VERSION_CODES.JELLY_BEAN_MR1)
 public class NightDreamService extends DreamService {
+
+    private static final String TAG = NightDreamService.class.getSimpleName();
 
     final Context context = this;
     Handler handler = new Handler(Looper.getMainLooper());
-    Runnable startDelayed = new Runnable() {
-        @Override
-        public void run() {
-            Utility.turnScreenOn(context);
-            handler.removeCallbacks(startDelayed);
-            NightDreamActivity.start(context);
-            finish();
-        }
-    };
+    private final Runnable startDelayed = this::startDream;
 
+    private void startDream() {
+        Utility.turnScreenOn(context);
+        handler.removeCallbacks(startDelayed);
+        NightDreamActivity.start(context);
+        finish();
+    }
+
+    @Override
+    public void onCreate() {
+        try {
+            super.onCreate();
+        } catch (Exception e) {
+            Log.e(TAG, "Error initializing DreamService in super.onCreate()", e);
+        }
+    }
+
+    @Override
     public void onAttachedToWindow() {
         super.onAttachedToWindow();
         setScreenBright(true);
         setFullscreen(true);
     }
 
+    @Override
     public void onDreamingStarted() {
         handler.postDelayed(startDelayed, 5000);
     }
 
+    @Override
     public void onDreamingStopped() {
         handler.removeCallbacks(startDelayed);
     }

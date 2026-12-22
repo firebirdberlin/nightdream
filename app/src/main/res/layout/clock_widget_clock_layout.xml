@@ -6,21 +6,15 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/previewContainer"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_below="@android:id/summary"
-    android:layout_centerHorizontal="true"
-    android:layout_centerVertical="true"
-    android:layout_centerInParent="true"
+    android:layout_height="match_parent"
     android:animateLayoutChanges="false"
-    android:orientation="vertical"
     tools:targetApi="honeycomb">
 
     <com.firebirdberlin.nightdream.ui.ClockLayout xmlns:android="http://schemas.android.com/apk/res/android"
         android:id="@+id/clockLayout"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_centerHorizontal="true"
-        android:layout_centerVertical="true"
+        android:layout_centerInParent="true"
         android:animateLayoutChanges="false"
         android:background="@android:color/black"
         android:orientation="vertical"
@@ -29,11 +23,5 @@
         tools:targetApi="honeycomb">
 
     </com.firebirdberlin.nightdream.ui.ClockLayout>
-
-        <!--
-          transparent:
-            android:background="@android:color/transparent"
-
-        -->
 
 </RelativeLayout>

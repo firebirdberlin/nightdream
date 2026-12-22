@@ -34,8 +34,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.Looper;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.os.ext.SdkExtensions;
 import android.provider.MediaStore;
@@ -62,17 +62,19 @@ import androidx.preference.PreferenceScreen;
 import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.firebirdberlin.nightdream.BillingHelperActivity;
+import com.firebirdberlin.nightdream.events.AppEventBus;
+import com.firebirdberlin.nightdream.events.OnCalendarEventsLoadedEvent;
 import com.firebirdberlin.nightdream.models.CopyImagesDataHolder;
 import com.firebirdberlin.nightdream.models.ParticleEffect;
 import com.firebirdberlin.nightdream.models.ThemePreset;
-import com.firebirdberlin.nightdream.repositories.ThemePresetManager;
 import com.firebirdberlin.nightdream.receivers.PowerConnectionReceiver;
 import com.firebirdberlin.nightdream.receivers.WakeUpReceiver;
+import com.firebirdberlin.nightdream.repositories.ThemePresetManager;
 import com.firebirdberlin.nightdream.services.ImageCopyService;
 import com.firebirdberlin.nightdream.services.ScreenWatcherService;
 import com.firebirdberlin.nightdream.ui.ClockLayout;
 import com.firebirdberlin.nightdream.ui.ClockLayoutPreviewPreference;
+import com.firebirdberlin.nightdream.util.CalendarEventLoader;
 import com.firebirdberlin.nightdream.util.DevicePolicyWrapper;
 import com.firebirdberlin.nightdream.viewmodels.RSSViewModel;
 import com.firebirdberlin.nightdream.widget.ClockWidgetProvider;
@@ -88,7 +90,6 @@ import java.util.Vector;
 import de.firebirdberlin.preference.InlineSeekBarPreference;
 
 public class PreferencesFragment extends PreferenceFragmentCompat {
-    private Intent intentImageCopyService;
 
     private ImageCopyService copyService = null;
     private boolean bound = false;
@@ -115,7 +116,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     public static final String TAG = "PreferencesFragment";
     public static final String PREFS_KEY = "NightDream preferences";
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Vector<AlertDialog> dialogs = new Vector<>();
+    private final Vector<AlertDialog> dialogs = new Vector<>();
     Snackbar snackbar;
     String rootKey;
     DaydreamSettingsObserver daydreamSettingsObserver = null;
@@ -268,6 +269,10 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             new ActivityResultContracts.RequestPermission(), result -> {
                 if (result) {
                     Log.d(TAG, "readCalendarPermission: PERMISSION GRANTED");
+                    CalendarEventLoader.invalidateCache();
+                    AppEventBus.publish(
+                            new OnCalendarEventsLoadedEvent()
+                    );
                 } else {
                     Log.d(TAG, "readCalendarPermission: PERMISSION DENIED");
                     Toast.makeText(getActivity(), "Permission denied !", Toast.LENGTH_LONG).show();
@@ -404,7 +409,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         Log.d(TAG, "onCreate");
         super.onCreate(savedInstanceState);
 
-        intentImageCopyService = new Intent(mContext, ImageCopyService.class);
+        Intent intentImageCopyService = new Intent(mContext, ImageCopyService.class);
 
         //Bind ImageCopyService
         if(mContext.bindService(intentImageCopyService, copyServiceConnection, Context.BIND_AUTO_CREATE)){
@@ -622,7 +627,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     }
 
     @Override
-    public boolean onPreferenceTreeClick(Preference preference) {
+    public boolean onPreferenceTreeClick(@NonNull Preference preference) {
         if (preference != null && rootKey == null) {
             dismissSnackBar();
         }

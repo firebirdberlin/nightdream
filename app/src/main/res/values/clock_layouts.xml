@@ -28,6 +28,7 @@
 
     <string-array name="clockLayoutsWidgetValues">
         <item>0</item>
+        <item>6</item>
         <item>7</item>
         <item>8</item>
         <item>9</item>
@@ -40,6 +41,7 @@
 
     <string-array name="clockLayoutsWidget">
         <item>@string/clock_layout_digital</item>
+        <item>@string/clock_layout_calendar</item>
         <item>@string/clock_layout_digital2</item>
         <item>@string/clock_layout_digital3</item>
         <item>@string/clock_layout_anim_digit</item>

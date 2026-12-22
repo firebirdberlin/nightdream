@@ -26,9 +26,12 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.firebirdberlin.nightdream.Utility;
+
 
 public class ClockLayoutContainer extends FrameLayout {
     private ClockLayout clockLayout;
+    private BottomPanelLayout bottomPanelLayout;
 
     public ClockLayoutContainer(@NonNull Context context) {
         super(context);
@@ -46,6 +49,10 @@ public class ClockLayoutContainer extends FrameLayout {
         this.clockLayout = clockLayout;
     }
 
+    public void setBottomPanelLayout(BottomPanelLayout bottomPanelLayout) {
+        this.bottomPanelLayout = bottomPanelLayout;
+    }
+
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
@@ -55,22 +62,37 @@ public class ClockLayoutContainer extends FrameLayout {
     public void applyScaleFactor(float factor) {
         int width = getWidth();
         int height = getHeight();
+        int bottomHeight = (bottomPanelLayout != null) ? bottomPanelLayout.getPanelHeight()
+                : Utility.dpToPx(getContext(), 120);
+        int panelHeight = bottomHeight + Utility.dpToPx(getContext(), 50 /*top*/);
+        height -= panelHeight;
+
         factor *= clockLayout.getAbsScaleFactor();
         int new_width = (int) (clockLayout.getWidth() * factor);
         int new_height = (int) (clockLayout.getHeight() * factor);
-        if (factor > 0.5f && new_width < width && new_height < height) {
+        if (factor > 0.5f &&
+                ((new_width < width && new_height < height)
+                        || factor < clockLayout.getAbsScaleFactor()
+                )
+        ) {
             clockLayout.setScaleFactor(factor);
-            keepClockWithinContainer(new_width, new_height, width, height);
+            keepClockWithinContainer(new_width, new_height, width, getHeight());
         }
     }
 
     /**
      * make sure the clock does not run over clockLayoutContainer edges after scaling
      */
-    private void keepClockWithinContainer(int newClockWidth, int newClockHeight, int containerWidth, int containerHeight) {
+    private void keepClockWithinContainer(int newClockWidth, int newClockHeight,
+                                           int containerWidth, int containerHeight) {
+        int effectiveHeight = containerHeight;
+        if (bottomPanelLayout != null && bottomPanelLayout.isBlocking()) {
+            effectiveHeight -= (bottomPanelLayout.getPanelHeight()
+                    + Utility.dpToPx(getContext(), 50 /*top*/));
+        }
 
         final float distanceX = containerWidth - newClockWidth - Math.abs(clockLayout.getTranslationX()) * 2f;
-        final float distanceY = containerHeight - newClockHeight - Math.abs(clockLayout.getTranslationY()) * 2f;
+        final float distanceY = effectiveHeight - newClockHeight - Math.abs(clockLayout.getTranslationY()) * 2f;
 
         if (distanceX < 0 || distanceY < 0) {
 
@@ -85,7 +107,7 @@ public class ClockLayoutContainer extends FrameLayout {
 
             if (distanceY < 0) {
                 // move clock to top or bottom screen edge
-                final float correctionY = (newClockHeight - containerHeight) * 0.5f * (clockLayout.getTranslationY() < 0 ? 1f : -1f);
+                final float correctionY = (newClockHeight - effectiveHeight) * 0.5f * (clockLayout.getTranslationY() < 0 ? 1f : -1f);
                 clockLayout.setTranslationY(correctionY);
             }
         }

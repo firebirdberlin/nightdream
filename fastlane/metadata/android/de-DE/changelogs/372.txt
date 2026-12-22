@@ -1,0 +1,4 @@
+✨ Wetter: Open-Meteo Provider für noGms hinzugefügt
+📅 Kalender: Layout im Widget & Kalendersynchronisierung
+🎵 Radio & Wecker: Schieberegler als Standard & Radio-Fallback
+🛠️ UI & Stabilität: Vektorsymbole & Fehlerbehebungen

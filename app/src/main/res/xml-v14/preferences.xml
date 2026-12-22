@@ -28,7 +28,7 @@
         app:title="@string/themes"/>
 
     <Preference
-        app:icon="@drawable/ic_clock_icon"
+        app:icon="@drawable/ic_clock"
         app:key="clock"
         app:fragment="com.firebirdberlin.nightdream.PreferencesFragment"
         app:title="@string/clock"/>
