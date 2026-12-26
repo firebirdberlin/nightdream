@@ -209,4 +209,14 @@ public class SettingsTest {
         Assert.assertFalse(settings.stopAlarmOnLongPress);
         Assert.assertTrue(settings.stopAlarmWithSlider);
     }
+
+    @Test
+    public void testFlashlightStrengthSettings() {
+        TestSharedPreferences prefs = new TestSharedPreferences();
+        SharedPreferences.Editor editor = prefs.edit();
+        editor.putInt("flashlightStrength", 5);
+        editor.apply();
+
+        Assert.assertEquals(5, prefs.getInt("flashlightStrength", -1));
+    }
 }
