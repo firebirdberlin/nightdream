@@ -24,23 +24,93 @@ import android.hardware.camera2.CameraAccessException;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
-import androidx.annotation.RequiresApi;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.firebirdberlin.nightdream.Settings;
 
-
-@RequiresApi(api = Build.VERSION_CODES.M)
 public class FlashlightProvider {
 
     private static final String TAG = FlashlightProvider.class.getSimpleName();
     private final CameraManager camManager;
     private final Context context;
-    private boolean isOn;
+    @Nullable
     private final String cameraId;
+    private boolean isOn;
 
-    public FlashlightProvider(Context context) {
+    private final Handler tuningHandler = new Handler(Looper.getMainLooper());
+    private boolean isTuning = false;
+    private int tuningCurrentLevel = 1;
+    private int tuningStep = 1;
+    private boolean tuningIsIncreasing = true;
+    private boolean tuningIsBlinking = false;
+    @Nullable
+    private Runnable tuningCallback = null;
+
+    private final Runnable tuningRunnable = this::runTuningStep;
+
+    private void runTuningStep() {
+        if (!isTuning || !hasTorchStrengthControl()) {
+            return;
+        }
+
+        int maxLevel = getMaxTorchStrengthLevel();
+        if (maxLevel <= 1) {
+            return;
+        }
+
+        if (tuningIsBlinking) {
+            tuningIsBlinking = false;
+            tuningIsIncreasing = false;
+            Log.d(TAG, "Tuning blink finished, decreasing brightness");
+            setTorchStrengthLevel(maxLevel);
+            if (tuningCallback != null) {
+                tuningCallback.run();
+            }
+            tuningHandler.postDelayed(tuningRunnable, 120);
+            return;
+        }
+
+        if (tuningIsIncreasing) {
+            tuningCurrentLevel += tuningStep;
+            if (tuningCurrentLevel >= maxLevel) {
+                tuningCurrentLevel = maxLevel;
+                Log.d(TAG, "Tuning reached max level (" + maxLevel + "), blinking once");
+                setTorchStrengthLevel(maxLevel);
+                if (tuningCallback != null) {
+                    tuningCallback.run();
+                }
+                tuningIsBlinking = true;
+                try {
+                    camManager.setTorchMode(cameraId, false);
+                } catch (CameraAccessException e) {
+                    Log.e(TAG, "Failed to blink torch", e);
+                }
+                tuningHandler.postDelayed(tuningRunnable, 90);
+                return;
+            }
+        } else {
+            tuningCurrentLevel -= tuningStep;
+            if (tuningCurrentLevel <= 1) {
+                tuningCurrentLevel = 1;
+                tuningIsIncreasing = true;
+                Log.d(TAG, "Tuning reached min level (1), increasing brightness");
+            }
+        }
+
+        Log.d(TAG, "Tuning step level: " + tuningCurrentLevel + "/" + maxLevel);
+        setTorchStrengthLevel(tuningCurrentLevel);
+        if (tuningCallback != null) {
+            tuningCallback.run();
+        }
+        tuningHandler.postDelayed(tuningRunnable, 120);
+    }
+
+    public FlashlightProvider(@NonNull Context context) {
         this.context = context;
         isOn = Settings.getFlashlightIsOn(context);
         camManager = (CameraManager) context.getSystemService(Context.CAMERA_SERVICE);
@@ -48,20 +118,90 @@ public class FlashlightProvider {
     }
 
     public boolean hasCameraFlash() {
-        return (
-                context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)
-                        && cameraId != null
-        );
+        return context.getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_FLASH)
+                && cameraId != null;
+    }
+
+    public boolean hasTorchStrengthControl() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cameraId != null) {
+            try {
+                CameraCharacteristics c = camManager.getCameraCharacteristics(cameraId);
+                Integer maxLevel = c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+                return maxLevel != null && maxLevel > 1;
+            } catch (CameraAccessException e) {
+                Log.e(TAG, "Failed to check torch strength control", e);
+            }
+        }
+        return false;
+    }
+
+    public int getMaxTorchStrengthLevel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cameraId != null) {
+            try {
+                CameraCharacteristics c = camManager.getCameraCharacteristics(cameraId);
+                Integer maxLevel = c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL);
+                if (maxLevel != null) {
+                    return maxLevel;
+                }
+            } catch (CameraAccessException e) {
+                Log.e(TAG, "Failed to get max torch strength level", e);
+            }
+        }
+        return 1;
+    }
+
+    public int getTorchStrengthLevel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && cameraId != null) {
+            try {
+                return camManager.getTorchStrengthLevel(cameraId);
+            } catch (CameraAccessException e) {
+                Log.e(TAG, "Failed to get torch strength level", e);
+            }
+        }
+        return Settings.getFlashlightStrength(context);
+    }
+
+    public void setTorchStrengthLevel(int strength) {
+        if (cameraId == null) return;
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hasTorchStrengthControl()) {
+            try {
+                int maxLevel = getMaxTorchStrengthLevel();
+                int targetStrength = Math.max(1, Math.min(strength, maxLevel));
+                camManager.turnOnTorchWithStrengthLevel(cameraId, targetStrength);
+                Log.d(TAG, "setTorchStrengthLevel: " + targetStrength);
+                Settings.setFlashlightIsOn(context, true);
+                Settings.setFlashlightStrength(context, targetStrength);
+                isOn = true;
+            } catch (CameraAccessException e) {
+                Log.e(TAG, "Failed to set torch strength level", e);
+            }
+        } else {
+            turnFlashlightOn();
+        }
     }
 
     private void turnFlashlightOn() {
-        if (cameraId == null) {
-            return;
-        }
+        if (cameraId == null) return;
+
         try {
-            camManager.setTorchMode(cameraId, true);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && hasTorchStrengthControl()) {
+                int savedStrength = Settings.getFlashlightStrength(context);
+                int maxLevel = getMaxTorchStrengthLevel();
+                int targetStrength = savedStrength;
+                if (targetStrength <= 0 || targetStrength > maxLevel) {
+                    CameraCharacteristics c = camManager.getCameraCharacteristics(cameraId);
+                    Integer defaultLevel =
+                            c.get(CameraCharacteristics.FLASH_INFO_STRENGTH_DEFAULT_LEVEL);
+                    targetStrength = (defaultLevel != null && defaultLevel > 0) ? defaultLevel : maxLevel;
+                }
+                camManager.turnOnTorchWithStrengthLevel(cameraId, targetStrength);
+                Settings.setFlashlightStrength(context, targetStrength);
+            } else {
+                camManager.setTorchMode(cameraId, true);
+            }
         } catch (CameraAccessException e) {
-            Log.e(TAG, e.toString());
+            Log.e(TAG, "Failed to turn on torch mode", e);
             return;
         }
         Settings.setFlashlightIsOn(context, true);
@@ -69,9 +209,7 @@ public class FlashlightProvider {
     }
 
     private void turnFlashlightOff() {
-        if (cameraId == null) {
-            return;
-        }
+        if (cameraId == null) return;
 
         try {
             camManager.setTorchMode(cameraId, false);
@@ -91,10 +229,58 @@ public class FlashlightProvider {
     }
 
     public boolean isFlashlightOn() {
-        //return isOn;
         return Settings.getFlashlightIsOn(context);
     }
 
+    public void startTuning(@Nullable Runnable callback) {
+        if (!hasTorchStrengthControl() || isTuning) return;
+
+        isTuning = true;
+        tuningCallback = callback;
+        int maxLevel = getMaxTorchStrengthLevel();
+        tuningStep = Math.max(1, maxLevel / 20);
+
+        if (!isFlashlightOn()) {
+            turnFlashlightOn();
+        }
+
+        tuningCurrentLevel = getTorchStrengthLevel();
+        if (tuningCurrentLevel <= 0) {
+            tuningCurrentLevel = 1;
+        }
+
+        if (tuningCurrentLevel >= maxLevel) {
+            tuningIsIncreasing = false;
+        } else {
+            tuningIsIncreasing = true;
+        }
+        tuningIsBlinking = false;
+
+        Log.d(TAG, "startTuning(): currentLevel=" + tuningCurrentLevel
+                + ", maxLevel=" + maxLevel + ", step=" + tuningStep);
+
+        tuningHandler.removeCallbacks(tuningRunnable);
+        tuningHandler.post(tuningRunnable);
+    }
+
+    public void stopTuning() {
+        if (!isTuning) return;
+
+        Log.d(TAG, "stopTuning(): final level=" + tuningCurrentLevel);
+        isTuning = false;
+        tuningHandler.removeCallbacks(tuningRunnable);
+        if (tuningIsBlinking) {
+            setTorchStrengthLevel(tuningCurrentLevel);
+        }
+        tuningIsBlinking = false;
+        tuningCallback = null;
+    }
+
+    public boolean isTuning() {
+        return isTuning;
+    }
+
+    @Nullable
     private String getCameraId() {
         try {
             String[] ids = camManager.getCameraIdList();
@@ -113,5 +299,3 @@ public class FlashlightProvider {
         return null;
     }
 }
-
-

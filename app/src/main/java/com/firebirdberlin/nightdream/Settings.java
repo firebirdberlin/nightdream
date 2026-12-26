@@ -444,6 +444,21 @@ public class Settings {
         return preferences.getBoolean("flashlightIsOn", false);
     }
 
+    public static void setFlashlightStrength(Context context, int strength) {
+        SharedPreferences preferences = getDefaultSharedPreferences(context);
+        SharedPreferences.Editor edit = preferences.edit();
+        edit.putInt("flashlightStrength", strength);
+        edit.apply();
+    }
+
+    public static int getFlashlightStrength(Context context) {
+        SharedPreferences preferences = getDefaultSharedPreferences(context);
+        if (preferences == null) {
+            return -1;
+        }
+        return preferences.getInt("flashlightStrength", -1);
+    }
+
     public String getWeatherProviderString() {
         return settings.getString("weatherProvider", "3");
     }

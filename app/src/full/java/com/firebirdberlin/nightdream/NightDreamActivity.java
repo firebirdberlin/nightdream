@@ -439,6 +439,7 @@ public class NightDreamActivity extends BillingHelperActivity
         sidePanelRight.post(() -> {
             sidePanelRight.setTorchIconVisibility(flash.hasCameraFlash());
             sidePanelRight.setTorchIconActive(flash.isFlashlightOn());
+            sidePanelRight.setupTorchLongPress(flash, this::setupFlashlight);
         });
     }
 
@@ -642,6 +643,9 @@ public class NightDreamActivity extends BillingHelperActivity
         setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE);
 
         nightDreamUI.onPause();
+        if (flash != null) {
+            flash.stopTuning();
+        }
 
         handler.removeCallbacks(finishApp);
         handler.removeCallbacks(runnableSetupNightMode);

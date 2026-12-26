@@ -18,6 +18,7 @@
 
 package com.firebirdberlin.nightdream.ui;
 
+import android.annotation.SuppressLint;
 import android.animation.Animator;
 import android.animation.ObjectAnimator;
 import android.content.Context;
@@ -36,16 +37,20 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.Interpolator;
 import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.firebirdberlin.nightdream.R;
 import com.firebirdberlin.nightdream.Utility;
+import com.firebirdberlin.nightdream.repositories.FlashlightProvider;
 import com.google.android.flexbox.FlexboxLayout;
 
 public class SidePanel extends FlexboxLayout {
@@ -301,6 +306,78 @@ public class SidePanel extends FlexboxLayout {
         } else {
             torchIcon.setVisibility(GONE);
         }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    public void setupTorchLongPress(@NonNull FlashlightProvider flash, @Nullable Runnable onStateChanged) {
+        ImageView torchIcon = findViewById(R.id.flashlight_icon);
+        if (torchIcon == null) return;
+
+        if (!flash.hasTorchStrengthControl()) {
+            Log.d(TAG, "Torch strength control not supported on this device/hardware");
+            torchIcon.setOnTouchListener(null);
+            return;
+        }
+
+        torchIcon.setOnTouchListener(new OnTouchListener() {
+            private final Handler longPressHandler = new Handler(Looper.getMainLooper());
+            private boolean isLongPressing = false;
+            private float downX;
+            private float downY;
+            private final int largeSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop() * 4;
+
+            private final Runnable longPressRunnable = () -> {
+                Log.d(TAG, "Torch icon long press detected");
+                isLongPressing = true;
+                flash.startTuning(() -> {
+                    if (onStateChanged != null) {
+                        onStateChanged.run();
+                    }
+                });
+            };
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = event.getX();
+                        downY = event.getY();
+                        isLongPressing = false;
+                        longPressHandler.removeCallbacks(longPressRunnable);
+                        longPressHandler.postDelayed(
+                                longPressRunnable,
+                                ViewConfiguration.getLongPressTimeout()
+                        );
+                        break;
+
+                    case MotionEvent.ACTION_MOVE:
+                        if (!isLongPressing) {
+                            float deltaX = Math.abs(event.getX() - downX);
+                            float deltaY = Math.abs(event.getY() - downY);
+                            if (deltaX > largeSlop || deltaY > largeSlop) {
+                                Log.d(TAG, "Torch icon long press cancelled due to touch movement");
+                                longPressHandler.removeCallbacks(longPressRunnable);
+                            }
+                        }
+                        break;
+
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        longPressHandler.removeCallbacks(longPressRunnable);
+                        if (isLongPressing) {
+                            Log.d(TAG, "Torch icon released after long press");
+                            flash.stopTuning();
+                            isLongPressing = false;
+                            if (onStateChanged != null) {
+                                onStateChanged.run();
+                            }
+                            return true;
+                        }
+                        break;
+                }
+                return false;
+            }
+        });
     }
 
     public void setRadioIconActive(boolean on) {
