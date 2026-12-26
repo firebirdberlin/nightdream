@@ -65,7 +65,7 @@ public class SidePanel extends FlexboxLayout {
     private final Runnable hideSideMenu = new Runnable() {
         @Override
         public void run() {
-            removeCallbacks(hideSideMenu);
+            handler.removeCallbacks(hideSideMenu);
             closeMenu();
         }
     };
@@ -308,16 +308,20 @@ public class SidePanel extends FlexboxLayout {
         }
     }
 
+    private static final boolean DEBUG_LONG_PRESS = false;
+
     @SuppressLint("ClickableViewAccessibility")
     public void setupTorchLongPress(@NonNull FlashlightProvider flash, @Nullable Runnable onStateChanged) {
         ImageView torchIcon = findViewById(R.id.flashlight_icon);
         if (torchIcon == null) return;
 
-        if (!flash.hasTorchStrengthControl()) {
-            Log.d(TAG, "Torch strength control not supported on this device/hardware");
+        if (!flash.hasTorchStrengthControl() && !DEBUG_LONG_PRESS) {
+            Log.d(TAG, "Torch strength control not supported; long press disabled.");
             torchIcon.setOnTouchListener(null);
             return;
         }
+
+        Log.d(TAG, "setupTorchLongPress: enabling torch long press (debug=" + DEBUG_LONG_PRESS + ")");
 
         torchIcon.setOnTouchListener(new OnTouchListener() {
             private final Handler longPressHandler = new Handler(Looper.getMainLooper());
@@ -327,7 +331,7 @@ public class SidePanel extends FlexboxLayout {
             private final int largeSlop = ViewConfiguration.get(getContext()).getScaledTouchSlop() * 4;
 
             private final Runnable longPressRunnable = () -> {
-                Log.d(TAG, "Torch icon long press detected");
+                Log.d(TAG, "DEBUG: Torch icon long press triggered! isLongPressing=true");
                 isLongPressing = true;
                 flash.startTuning(() -> {
                     if (onStateChanged != null) {
@@ -343,6 +347,8 @@ public class SidePanel extends FlexboxLayout {
                         downX = event.getX();
                         downY = event.getY();
                         isLongPressing = false;
+                        handler.removeCallbacks(hideSideMenu);
+                        Log.v(TAG, "DEBUG: ACTION_DOWN at (" + downX + ", " + downY + ")");
                         longPressHandler.removeCallbacks(longPressRunnable);
                         longPressHandler.postDelayed(
                                 longPressRunnable,
@@ -351,11 +357,15 @@ public class SidePanel extends FlexboxLayout {
                         break;
 
                     case MotionEvent.ACTION_MOVE:
+                        handler.removeCallbacks(hideSideMenu);
                         if (!isLongPressing) {
                             float deltaX = Math.abs(event.getX() - downX);
                             float deltaY = Math.abs(event.getY() - downY);
+                            Log.v(TAG, "DEBUG: ACTION_MOVE deltaX=" + deltaX + ", deltaY=" + deltaY
+                                    + ", largeSlop=" + largeSlop);
                             if (deltaX > largeSlop || deltaY > largeSlop) {
-                                Log.d(TAG, "Torch icon long press cancelled due to touch movement");
+                                Log.d(TAG, "DEBUG: Torch icon long press cancelled due to touch movement (deltaX="
+                                        + deltaX + ", deltaY=" + deltaY + ")");
                                 longPressHandler.removeCallbacks(longPressRunnable);
                             }
                         }
@@ -363,9 +373,11 @@ public class SidePanel extends FlexboxLayout {
 
                     case MotionEvent.ACTION_UP:
                     case MotionEvent.ACTION_CANCEL:
+                        Log.v(TAG, "DEBUG: ACTION_UP/CANCEL, isLongPressing=" + isLongPressing + ", isTuning=" + flash.isTuning());
                         longPressHandler.removeCallbacks(longPressRunnable);
-                        if (isLongPressing) {
-                            Log.d(TAG, "Torch icon released after long press");
+                        handler.postDelayed(hideSideMenu, 20000);
+                        if (isLongPressing || flash.isTuning()) {
+                            Log.d(TAG, "DEBUG: Torch icon released/cancelled after long press, stopping tuning");
                             flash.stopTuning();
                             isLongPressing = false;
                             if (onStateChanged != null) {
