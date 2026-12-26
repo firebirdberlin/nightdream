@@ -36,6 +36,7 @@ import com.firebirdberlin.nightdream.Settings;
 public class FlashlightProvider {
 
     private static final String TAG = FlashlightProvider.class.getSimpleName();
+    private static final boolean DEBUG_LONG_PRESS = false;
     private final CameraManager camManager;
     private final Context context;
     @Nullable
@@ -54,24 +55,29 @@ public class FlashlightProvider {
     private final Runnable tuningRunnable = this::runTuningStep;
 
     private void runTuningStep() {
-        if (!isTuning || !hasTorchStrengthControl()) {
+        if (!isTuning) {
             return;
         }
 
-        int maxLevel = getMaxTorchStrengthLevel();
-        if (maxLevel <= 1) {
+        boolean hasControl = hasTorchStrengthControl();
+        int maxLevel = hasControl ? getMaxTorchStrengthLevel() : 5;
+        if (hasControl && maxLevel <= 1) {
             return;
         }
 
         if (tuningIsBlinking) {
             tuningIsBlinking = false;
             tuningIsIncreasing = false;
-            Log.d(TAG, "Tuning blink finished, decreasing brightness");
-            setTorchStrengthLevel(maxLevel);
+            Log.d(TAG, "DEBUG: Tuning blink finished, decreasing brightness");
+            if (hasControl) {
+                setTorchStrengthLevel(maxLevel);
+            } else {
+                turnFlashlightOn();
+            }
             if (tuningCallback != null) {
                 tuningCallback.run();
             }
-            tuningHandler.postDelayed(tuningRunnable, 120);
+            tuningHandler.postDelayed(tuningRunnable, 150);
             return;
         }
 
@@ -79,18 +85,24 @@ public class FlashlightProvider {
             tuningCurrentLevel += tuningStep;
             if (tuningCurrentLevel >= maxLevel) {
                 tuningCurrentLevel = maxLevel;
-                Log.d(TAG, "Tuning reached max level (" + maxLevel + "), blinking once");
-                setTorchStrengthLevel(maxLevel);
+                Log.d(TAG, "DEBUG: Tuning reached max level (" + maxLevel + "), blinking once");
+                if (hasControl) {
+                    setTorchStrengthLevel(maxLevel);
+                } else {
+                    turnFlashlightOn();
+                }
                 if (tuningCallback != null) {
                     tuningCallback.run();
                 }
                 tuningIsBlinking = true;
                 try {
-                    camManager.setTorchMode(cameraId, false);
+                    if (cameraId != null) {
+                        camManager.setTorchMode(cameraId, false);
+                    }
                 } catch (CameraAccessException e) {
                     Log.e(TAG, "Failed to blink torch", e);
                 }
-                tuningHandler.postDelayed(tuningRunnable, 90);
+                tuningHandler.postDelayed(tuningRunnable, 120);
                 return;
             }
         } else {
@@ -98,16 +110,19 @@ public class FlashlightProvider {
             if (tuningCurrentLevel <= 1) {
                 tuningCurrentLevel = 1;
                 tuningIsIncreasing = true;
-                Log.d(TAG, "Tuning reached min level (1), increasing brightness");
+                Log.d(TAG, "DEBUG: Tuning reached min level (1), increasing brightness");
             }
         }
 
-        Log.d(TAG, "Tuning step level: " + tuningCurrentLevel + "/" + maxLevel);
-        setTorchStrengthLevel(tuningCurrentLevel);
+        Log.d(TAG, "DEBUG: Tuning step level: " + tuningCurrentLevel + "/" + maxLevel
+                + (hasControl ? "" : " [Simulated]"));
+        if (hasControl) {
+            setTorchStrengthLevel(tuningCurrentLevel);
+        }
         if (tuningCallback != null) {
             tuningCallback.run();
         }
-        tuningHandler.postDelayed(tuningRunnable, 120);
+        tuningHandler.postDelayed(tuningRunnable, 250);
     }
 
     public FlashlightProvider(@NonNull Context context) {
@@ -233,18 +248,19 @@ public class FlashlightProvider {
     }
 
     public void startTuning(@Nullable Runnable callback) {
-        if (!hasTorchStrengthControl() || isTuning) return;
+        if ((!hasTorchStrengthControl() && !DEBUG_LONG_PRESS) || isTuning) return;
 
         isTuning = true;
         tuningCallback = callback;
-        int maxLevel = getMaxTorchStrengthLevel();
-        tuningStep = Math.max(1, maxLevel / 20);
+        boolean hasControl = hasTorchStrengthControl();
+        int maxLevel = hasControl ? getMaxTorchStrengthLevel() : 5;
+        tuningStep = 1;
 
         if (!isFlashlightOn()) {
             turnFlashlightOn();
         }
 
-        tuningCurrentLevel = getTorchStrengthLevel();
+        tuningCurrentLevel = hasControl ? getTorchStrengthLevel() : 1;
         if (tuningCurrentLevel <= 0) {
             tuningCurrentLevel = 1;
         }
@@ -256,20 +272,19 @@ public class FlashlightProvider {
         }
         tuningIsBlinking = false;
 
-        Log.d(TAG, "startTuning(): currentLevel=" + tuningCurrentLevel
-                + ", maxLevel=" + maxLevel + ", step=" + tuningStep);
+        Log.d(TAG, "DEBUG: startTuning(): hasTorchStrengthControl=" + hasControl
+                + ", currentLevel=" + tuningCurrentLevel + ", maxLevel=" + maxLevel + ", step=" + tuningStep);
 
         tuningHandler.removeCallbacks(tuningRunnable);
         tuningHandler.post(tuningRunnable);
     }
 
     public void stopTuning() {
-        if (!isTuning) return;
-
-        Log.d(TAG, "stopTuning(): final level=" + tuningCurrentLevel);
+        boolean hasControl = hasTorchStrengthControl();
+        Log.d(TAG, "DEBUG: stopTuning(): called, isTuning=" + isTuning + ", final level=" + tuningCurrentLevel + (hasControl ? "" : " [Simulated]"));
         isTuning = false;
         tuningHandler.removeCallbacks(tuningRunnable);
-        if (tuningIsBlinking) {
+        if (tuningIsBlinking && hasControl) {
             setTorchStrengthLevel(tuningCurrentLevel);
         }
         tuningIsBlinking = false;
