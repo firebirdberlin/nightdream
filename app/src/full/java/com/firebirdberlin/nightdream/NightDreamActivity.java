@@ -340,7 +340,8 @@ public class NightDreamActivity extends BillingHelperActivity
             private void onApplicationConnected(CastSession castSession) {
                 mCastSession = castSession;
                 if (RadioStreamService.isRunning) {
-                    RadioStreamService.loadRemoteMediaListener(castSession);
+                    com.firebirdberlin.nightdream.services.RadioCastHelper
+                    .loadRemoteMediaListener(castSession);
                 }
             }
 

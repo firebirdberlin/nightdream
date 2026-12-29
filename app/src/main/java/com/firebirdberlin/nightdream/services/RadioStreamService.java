@@ -30,30 +30,25 @@ import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.AudioManager;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import androidx.annotation.NonNull;
-import androidx.annotation.OptIn;
-import androidx.media3.common.util.UnstableApi;
-import androidx.media3.session.MediaSession;
-import androidx.media3.session.MediaStyleNotificationHelper;
-
 import android.util.Log;
 import android.util.LruCache;
 import android.util.Patterns;
+import android.view.KeyEvent;
 import android.webkit.URLUtil;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.OptIn;
 import androidx.core.app.NotificationCompat;
-import androidx.core.app.ServiceCompat;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.IntentCompat;
-import android.view.KeyEvent;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -61,8 +56,11 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Metadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.extractor.metadata.icy.IcyInfo;
+import androidx.media3.session.MediaSession;
+import androidx.media3.session.MediaStyleNotificationHelper;
 
 import com.android.volley.RequestQueue;
 import com.android.volley.VolleyError;
@@ -75,6 +73,7 @@ import com.firebirdberlin.nightdream.NightDreamActivity;
 import com.firebirdberlin.nightdream.R;
 import com.firebirdberlin.nightdream.Settings;
 import com.firebirdberlin.nightdream.Utility;
+import com.firebirdberlin.nightdream.events.AppEventBus;
 import com.firebirdberlin.nightdream.events.OnRadioStreamMetadataUpdated;
 import com.firebirdberlin.nightdream.events.OnRadioStreamReadyForPlayback;
 import com.firebirdberlin.nightdream.events.OnRadioStreamStarted;
@@ -92,14 +91,6 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
-import com.google.android.gms.cast.MediaInfo;
-import com.google.android.gms.cast.MediaLoadRequestData;
-import com.google.android.gms.cast.framework.CastContext;
-import com.google.android.gms.cast.framework.CastSession;
-import com.google.android.gms.cast.framework.media.RemoteMediaClient;
-import com.google.android.gms.common.images.WebImage;
-
-import com.firebirdberlin.nightdream.events.AppEventBus;
 
 @OptIn(markerClass = UnstableApi.class)
 public class RadioStreamService extends Service implements HttpStatusCheckTask.AsyncResponse,
@@ -135,7 +126,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
     private final IntentFilter myNoisyAudioStreamIntentFilter = new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY);
     long fadeInDelay = 50;
     int maxVolumePercent = 100;
-    CastSession castSession;
+    final RadioCastHelper castHelper = new RadioCastHelper();
     private ExoPlayer exoPlayer = null;
     private Settings settings = null;
     private SimpleTime alarmTime = null;
@@ -201,8 +192,6 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         Utility.startForegroundService(context, i);
     }
 
-
-
     public static int getCurrentRadioStationIndex() {
         if (streamingMode != StreamingMode.RADIO) {
             return -1;
@@ -255,12 +244,18 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         return (sleepTimeInMillis > now);
     }
 
-    public static void loadRemoteMediaListener(CastSession castSession) {
-        Log.d(TAG, "loadRemoteMediaListener()");
-
-        mRadioStreamService.castSession = castSession;
-        mRadioStreamService.loadRemoteMedia();
+    static RadioStreamService getInstance() {
+        return mRadioStreamService;
     }
+
+    String getCurrentStreamUrl() {
+        return streamURL;
+    }
+
+    void stopPlayingForCast() {
+        stopPlaying();
+    }
+
     private final Runnable fadeIn = new Runnable() {
         @Override
         public void run() {
@@ -284,13 +279,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
     public void onCreate() {
         Log.d(TAG, "onCreate() called.");
         vibrator = new VibrationHandler(this);
-
-        //todo changing Radio Titles
-        Log.d(TAG, "Init chromecast");
-
-        castSession = CastContext.getSharedInstance(getApplicationContext()).getSessionManager()
-                .getCurrentCastSession();
-
+        castHelper.init(getApplicationContext());
         startForeground();
         AppEventBus.addListener(eventListener);
     }
@@ -335,6 +324,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
     public IBinder onBind(Intent intent) {
         return null;
     }
+
     private final Runnable timeout = new Runnable() {
         @Override
         public void run() {
@@ -606,7 +596,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         if (streamingMode == StreamingMode.ALARM) {
             restoreAlarmVolume();
         }
-        stopRemoteMedia();
+        castHelper.stopRemoteMedia();
 
         handler.removeCallbacks(fadeIn);
         handler.removeCallbacks(fadeOut);
@@ -802,62 +792,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
             case Player.STATE_IDLE:
                 break;
         }
-    }
 
-    private MediaInfo getRemoteMediaData() {
-        Log.d(TAG, "getRemoteMediadata()");
-        com.google.android.gms.cast.MediaMetadata mediaMetadata = new com.google.android.gms.cast.MediaMetadata(com.google.android.gms.cast.MediaMetadata.MEDIA_TYPE_MUSIC_TRACK);
-        mediaMetadata.putString(com.google.android.gms.cast.MediaMetadata.KEY_TITLE, radioStation.name);
-
-        WebImage image = new WebImage(new Uri.Builder().encodedPath(radioStation.favIcon).build());
-        // First image for showing the audio album art
-        mediaMetadata.addImage(image);
-        // Second image on the full screen
-        mediaMetadata.addImage(image);
-
-        //todo show icy metadata title
-        //mediaMetadata.putString(MediaMetadata.KEY_ALBUM_ARTIST, "Test Artist");
-
-        return new MediaInfo.Builder(streamURL)
-                .setContentType("audio/mpeg") // Use correct content type for MP3
-                .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
-                .setMetadata(mediaMetadata)
-                .build();
-    }
-
-    public void loadRemoteMedia() {
-        Log.d(TAG, "loadRemoteMedia()");
-
-        if (castSession == null) {
-            Log.d(TAG, "castSession == null");
-            return;
-        }
-
-        RemoteMediaClient mRemoteMediaPlayer = castSession.getRemoteMediaClient();
-        if (mRemoteMediaPlayer == null) {
-            Log.d(TAG, "loadRemoteMedia() mRemoteMediaPlayer == null");
-            return;
-        }
-
-        mRemoteMediaPlayer.load(
-                new MediaLoadRequestData.Builder().setMediaInfo(getRemoteMediaData()).build()
-        );
-
-        mRemoteMediaPlayer.getMediaInfo();
-
-        stopPlaying();
-    }
-
-    void stopRemoteMedia() {
-        Log.d(TAG, "stopRemoteMedia()");
-        if (castSession == null) {
-            Log.d(TAG, "castSession == null");
-            return;
-        }
-        RemoteMediaClient mRemoteMediaPlayer = castSession.getRemoteMediaClient();
-        if (mRemoteMediaPlayer != null) {
-            mRemoteMediaPlayer.stop();
-        }
     }
 
     @SuppressWarnings("deprecation")
@@ -1221,6 +1156,4 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         intent.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
         return Utility.getImmutableBroadcast(context, keyCode, intent);
     }
-
-
 }
