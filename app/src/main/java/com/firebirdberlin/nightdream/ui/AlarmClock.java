@@ -70,7 +70,7 @@ public class AlarmClock extends RelativeLayout {
     private ValueAnimator textSizeAnimator;
     private final Handler textSizeHandler = new Handler(Looper.getMainLooper());
     private final Runnable shrinkAlarmLabelRunnable =
-            () -> animateAlarmTextSize(ALARM_TEXT_SIZE_DEFAULT_SP);
+            () -> animateAlarmTextSize(getAlarmTextSizeDefaultSp());
     protected AlarmClockView alarmClockView;
     private int customSecondaryColor = Color.parseColor("#C2C2C2");
     private boolean hasUserInteraction = false;
@@ -98,7 +98,8 @@ public class AlarmClock extends RelativeLayout {
         setHapticFeedbackEnabled(true);
         initColorFilters();
 
-        alarmClockView = new AlarmClockView(getContext(), attrs);
+        Context context = getContext();
+        alarmClockView = new AlarmClockView(context, attrs);
         LayoutParams layoutAlarmClockView = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
 
         alarmTimeTextView.setEllipsize(TextUtils.TruncateAt.MARQUEE);
@@ -106,7 +107,7 @@ public class AlarmClock extends RelativeLayout {
         alarmTimeTextView.setHorizontallyScrolling(true);
         alarmTimeTextView.setSingleLine();
 
-        currentTextSizeSp = ALARM_TEXT_SIZE_DEFAULT_SP;
+        currentTextSizeSp = getAlarmTextSizeDefaultSp();
         alarmTimeTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, currentTextSizeSp);
         alarmTimeTextView.setShadowLayer(8f, 2f, 2f, Color.BLACK);
         alarmTimeTextView.setPadding(32, 16, 32, 16);
@@ -134,6 +135,10 @@ public class AlarmClock extends RelativeLayout {
         });
     }
 
+    private float getAlarmTextSizeDefaultSp() {
+        Context context = getContext();
+        return Utility.hasLargeScreenHeight(context) ? ALARM_TEXT_SIZE_LARGE_SP : ALARM_TEXT_SIZE_DEFAULT_SP;
+    }
     private final Consumer<Object> eventListener = event -> {
         if (event instanceof OnAlarmSet || event instanceof OnAlarmDeleted) {
             post(() -> {

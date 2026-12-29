@@ -1742,7 +1742,7 @@ public class NightDreamUI {
         setAlpha(notificationStatusBar, 1.f, 250);
         setAlpha(batteryIconView, 1.f, 250);
         setAlpha(bottomPanelLayout, 1.f, 250);
-        bottomPanelLayout.postDelayed(this::moveClockOutOfTheWay, 100);
+        bottomPanelLayout.postDelayed(this::moveClockOutOfTheWay, 400);
         setupAlarmClock();
         if (AlarmHandlerService.alarmIsRunning()) {
             blinkIfLocked();
