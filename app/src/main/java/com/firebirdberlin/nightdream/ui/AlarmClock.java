@@ -137,7 +137,7 @@ public class AlarmClock extends RelativeLayout {
 
     private float getAlarmTextSizeDefaultSp() {
         Context context = getContext();
-        return Utility.hasLargeScreenHeight(context) ? ALARM_TEXT_SIZE_LARGE_SP : ALARM_TEXT_SIZE_DEFAULT_SP;
+        return Utility.hasLargeScreen(context) ? ALARM_TEXT_SIZE_LARGE_SP : ALARM_TEXT_SIZE_DEFAULT_SP;
     }
     private final Consumer<Object> eventListener = event -> {
         if (event instanceof OnAlarmSet || event instanceof OnAlarmDeleted) {

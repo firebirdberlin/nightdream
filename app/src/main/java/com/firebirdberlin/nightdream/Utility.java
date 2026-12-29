@@ -22,6 +22,8 @@ import static android.content.Context.LOCATION_SERVICE;
 import static android.content.Context.POWER_SERVICE;
 import static android.text.format.DateFormat.getBestDateTimePattern;
 
+import static java.lang.Math.max;
+
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -1234,6 +1236,13 @@ public class Utility {
     public static boolean hasLargeScreenHeight(@androidx.annotation.NonNull Context context) {
         int currentHeight = context.getResources().getConfiguration().screenHeightDp;
         Log.d(TAG, "hasLargeScreenHeight: " + currentHeight);
-        return currentHeight >= 600;
+        return currentHeight >= 1000;
+    }
+
+    public static boolean hasLargeScreen(@androidx.annotation.NonNull Context context) {
+        int heightDp = context.getResources().getConfiguration().screenHeightDp;
+        int widthDp = context.getResources().getConfiguration().screenWidthDp;
+        Log.d(TAG, "hasLargeScreen: " + heightDp + " x " + widthDp);
+        return max(heightDp, widthDp) >= 1000;
     }
 }
