@@ -469,12 +469,19 @@ public class NightDreamUI {
                 }
 
                 if (brightnessProgress.getVisibility() == View.VISIBLE) {
-                    clockLayoutContainer.getLocationInWindow(rect);
-                    if (e1 != null && e1.getY() < rect[1] && e2.getY() < rect[1]) {
+                    if (clockLayout != null) {
+                        clockLayout.getLocationInWindow(rect);
+                    }
+                    Log.d(TAG, String.format(
+                            "onScroll: e1Y=%.1f e2Y=%.1f rect1=%d mode=%d dX=%.1f dY=%.1f",
+                            e1 != null ? e1.getY() : -1f, e2.getY(), rect[1], mode, distanceX, distanceY
+                    ));
+                    if (clockLayout != null && e1 != null && e1.getY() < rect[1] && e2.getY() < rect[1]) {
                         float dx = -2.f * (distanceX / size.x);
                         float value = (mode == 0) ? settings.getNightModeBrightness() : settings.getBrightnessOffset();
                         value += dx;
                         value = to_range(value, -0.9f, 1.f);
+                        Log.d(TAG, String.format("onScroll: adjusting brightness dx=%.3f newValue=%.3f", dx, value));
 
                         setAlpha(brightnessProgress, 1.f, 0);
 
