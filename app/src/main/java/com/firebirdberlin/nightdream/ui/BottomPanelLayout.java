@@ -77,7 +77,9 @@ public class BottomPanelLayout extends FrameLayout {
         public void run() {
             Log.d(TAG, "hidePanel");
             handler.removeCallbacks(this);
-            if ((showAlarmsPersistently && activePanel == Panel.ALARM_CLOCK)
+            boolean isAlarmNear = nextAlarmTime != null
+                    && nextAlarmTime.getRemainingMillis() <= 60 * 60000;
+            if (((showAlarmsPersistently || isAlarmNear) && activePanel == Panel.ALARM_CLOCK)
                     || activePanel == Panel.TICKER
                     || activePanel == Panel.WEB_RADIO) {
                 setup();
@@ -282,10 +284,16 @@ public class BottomPanelLayout extends FrameLayout {
 
     public void hide() {
         Log.d(TAG, "hide()");
-        if (tickerLayout == null && (nextAlarmTime == null || !notifyForUpcomingAlarms || nextAlarmTime.getRemainingMillis() > 60 * 60000)) {
+        boolean isAlarmNear = nextAlarmTime != null
+                && nextAlarmTime.getRemainingMillis() <= 60 * 60000;
+        if (tickerLayout == null
+                && !showAlarmsPersistently
+                && !isAlarmNear
+                && (nextAlarmTime == null || nextAlarmTime.getRemainingMillis() > 60 * 60000)) {
             handler.post(hidePanel);
         } else {
-            // the ticker is active or upcoming alarm is near. It should remain visible.
+            // the ticker is active or showAlarmsPersistently is true or upcoming alarm is near.
+            // It should remain visible.
             handler.postDelayed(hidePanel, 60 * 60000);
         }
     }
