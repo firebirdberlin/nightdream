@@ -536,15 +536,17 @@ public class WebRadioLayout extends RelativeLayout {
     private void showMetaTitle(final String metaTitle) {
         Log.i(TAG, "showMetaTitle");
         setShowConnectingHint(false);
-        if (metaTitle != null && !metaTitle.isEmpty()) {
+        handler.removeCallbacks(resetDefaultText);
+        if (!Utility.isEmpty(metaTitle)) {
 
             // use handler.post to update text, otherwise updated text doesn't show up sometimes
             // (e.g. on update after panel becomes visible)
             handler.post(() -> textView.setText(metaTitle));
 
             // switch back to radio name after x seconds
-            handler.removeCallbacks(resetDefaultText);
             handler.postDelayed(resetDefaultText, 5000);
+        } else {
+            handler.post(this::updateText);
         }
     }
 

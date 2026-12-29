@@ -53,10 +53,12 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.Metadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.extractor.metadata.icy.IcyInfo;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaStyleNotificationHelper;
 
@@ -64,6 +66,7 @@ import com.android.volley.RequestQueue;
 import com.android.volley.VolleyError;
 import com.android.volley.toolbox.ImageLoader;
 import com.android.volley.toolbox.Volley;
+import com.firebirdberlin.nightdream.BuildConfig;
 import com.firebirdberlin.nightdream.Config;
 import com.firebirdberlin.nightdream.HttpStatusCheckTask;
 import com.firebirdberlin.nightdream.NightDreamActivity;
@@ -78,11 +81,16 @@ import com.firebirdberlin.nightdream.events.OnRadioStreamStopped;
 import com.firebirdberlin.nightdream.events.OnSleepTimeChanged;
 import com.firebirdberlin.nightdream.models.SimpleTime;
 import com.firebirdberlin.nightdream.repositories.VibrationHandler;
+import com.firebirdberlin.radiostreamapi.IcyAdDetector;
 import com.firebirdberlin.radiostreamapi.PlaylistParser;
 import com.firebirdberlin.radiostreamapi.PlaylistRequestTask;
 import com.firebirdberlin.radiostreamapi.models.FavoriteRadioStations;
 import com.firebirdberlin.radiostreamapi.models.PlaylistInfo;
 import com.firebirdberlin.radiostreamapi.models.RadioStation;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 @OptIn(markerClass = UnstableApi.class)
 public class RadioStreamService extends Service implements HttpStatusCheckTask.AsyncResponse,
@@ -159,6 +167,12 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         }
     };
     private MediaMetadata mediaMetaData = null;
+    private final IcyAdDetector icyAdDetector = new IcyAdDetector();
+    private String lastStreamTitle = null;
+    private final Runnable adFallbackRunnable = () -> {
+        icyAdDetector.onFallbackTimeout();
+        publishCurrentTitle();
+    };
     private Bitmap iconRadio;
 
     public static void start(Context context, SimpleTime alarmTime) {
@@ -663,7 +677,10 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
                     if (isPlaying) {
                         Log.d(TAG, "onIsPlayingChanged: Play");
 
-                        if (mediaMetaData != null && mediaMetaData.title != null) {
+                        String displayTitle = icyAdDetector.resolveDisplayTitle(lastStreamTitle);
+                        if (!Utility.isEmpty(displayTitle)) {
+                            updateNotification(displayTitle);
+                        } else if (mediaMetaData != null && mediaMetaData.title != null) {
                             updateNotification(mediaMetaData.title.toString());
                         } else {
                             updateNotification(getResources().getString(R.string.radio_playing));
@@ -689,12 +706,26 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
                 }
 
                 @Override
+                public void onMetadata(@NonNull Metadata metadata) {
+                    for (int i = 0; i < metadata.length(); i++) {
+                        Metadata.Entry entry = metadata.get(i);
+                        if (entry instanceof IcyInfo) {
+                            handleIcyInfo((IcyInfo) entry);
+                        }
+                    }
+                }
+
+                @Override
                 public void onMediaMetadataChanged(@NonNull MediaMetadata metadata) {
                     Log.i(TAG, "onMediaMetadataChanged:" + metadata.title);
                     mediaMetaData = metadata;
-                    if (metadata.title != null) {
-                        updateNotification(metadata.title.toString());
-                        AppEventBus.publish(new OnRadioStreamMetadataUpdated(radioStationIndex, metadata.title.toString()));
+                    lastStreamTitle = metadata.title != null ? metadata.title.toString() : null;
+                    String displayTitle = icyAdDetector.resolveDisplayTitle(lastStreamTitle);
+                    if (displayTitle != null) {
+                        updateNotification(displayTitle);
+                        AppEventBus.publish(
+                                new OnRadioStreamMetadataUpdated(radioStationIndex, displayTitle)
+                        );
                     }
                 }
             });
@@ -758,6 +789,9 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         handler.removeCallbacks(fadeIn);
         handler.removeCallbacks(fadeOut);
         handler.removeCallbacks(startSleep);
+        handler.removeCallbacks(adFallbackRunnable);
+        icyAdDetector.reset();
+        lastStreamTitle = null;
 
         if (exoPlayer != null) {
             if (exoPlayer.isPlaying()) {
@@ -926,6 +960,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         Log.d(TAG, "nextStationIndex: " + nextStationIndex);
 
         if (nextStationIndex > -1) {
+            resetAdState();
             mediaMetaData = null;
             startStream(this, nextStationIndex);
         }
@@ -948,9 +983,53 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         Log.d(TAG, "previousStationIndex: " + previousStationIndex);
 
         if (previousStationIndex > -1) {
+            resetAdState();
             mediaMetaData = null;
             startStream(this, previousStationIndex);
         }
+    }
+
+    private void handleIcyInfo(@NonNull IcyInfo icyInfo) {
+        String rawMetadata = icyInfo.rawMetadata != null
+                ? new String(icyInfo.rawMetadata, StandardCharsets.UTF_8)
+                : null;
+        if (BuildConfig.DEBUG) {
+            String timestamp = new SimpleDateFormat(
+                    "yyyy-MM-dd HH:mm:ss.SSS", Locale.US
+            ).format(new Date());
+            Log.d(TAG, "ICY [" + timestamp + "] " + rawMetadata);
+        }
+        handler.removeCallbacks(adFallbackRunnable);
+        boolean wasAd = icyAdDetector.isAdActive();
+        boolean isAd = icyAdDetector.processMetadata(rawMetadata, icyInfo.title);
+        if (isAd) {
+            long delayMs = icyAdDetector.getFallbackDelayMs();
+            if (delayMs > 0L) {
+                handler.postDelayed(adFallbackRunnable, delayMs);
+            }
+            publishCurrentTitle();
+        } else if (wasAd) {
+            publishCurrentTitle();
+        }
+    }
+
+    private void publishCurrentTitle() {
+        String displayTitle = icyAdDetector.resolveDisplayTitle(lastStreamTitle);
+        if (!Utility.isEmpty(displayTitle)) {
+            updateNotification(displayTitle);
+            AppEventBus.publish(
+                    new OnRadioStreamMetadataUpdated(radioStationIndex, displayTitle)
+            );
+        } else {
+            updateNotification(getResources().getString(R.string.radio_playing));
+            AppEventBus.publish(new OnRadioStreamMetadataUpdated(radioStationIndex, ""));
+        }
+    }
+
+    private void resetAdState() {
+        handler.removeCallbacks(adFallbackRunnable);
+        icyAdDetector.reset();
+        lastStreamTitle = null;
     }
 
     public void onEvent(OnSleepTimeChanged event) {
