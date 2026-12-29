@@ -250,6 +250,11 @@ public class AlarmClock extends RelativeLayout {
         if (AlarmHandlerService.alarmIsRunning()) {
             if (getUseAlarmStopSlider()) {
                 lp.bottomMargin = Utility.dpToPx(getContext(), 60);
+                textSizeHandler.removeCallbacks(shrinkAlarmLabelRunnable);
+                if (textSizeAnimator != null) {
+                    textSizeAnimator.cancel();
+                }
+                alarmTimeTextView.setTextSize(TypedValue.COMPLEX_UNIT_SP, ALARM_TEXT_SIZE_DEFAULT_SP);
             }
             alarmTimeTextView.setVisibility(VISIBLE);
         } else {
@@ -399,6 +404,9 @@ public class AlarmClock extends RelativeLayout {
 
     public void enlargeAlarmLabelTemporarily() {
         textSizeHandler.removeCallbacks(shrinkAlarmLabelRunnable);
+        if (AlarmHandlerService.alarmIsRunning() && getUseAlarmStopSlider()) {
+            return;
+        }
         animateAlarmTextSize(ALARM_TEXT_SIZE_LARGE_SP);
         textSizeHandler.postDelayed(shrinkAlarmLabelRunnable, ENLARGE_DURATION_MS);
     }
