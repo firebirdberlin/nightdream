@@ -59,9 +59,15 @@ import com.firebirdberlin.radiostreamapi.models.RadioStation;
 public class WebRadioLayout extends RelativeLayout {
 
     public static String TAG = "WebRadioLayout";
+    private static final int COLLAPSED_HEIGHT_DP = 60;
+    private static final int EXPANDED_HEIGHT_DP = 120;
+    private static final long COLLAPSE_DELAY_MS = 15000L;
     final private Handler handler = new Handler(Looper.getMainLooper());
     private final Context context;
     public boolean locked = false;
+    private boolean isExpanded = false;
+    private long collapseDeadlineMs = 0L;
+    private final Runnable collapsePanelRunnable = this::collapsePanel;
     FavoriteRadioStations stations;
     private TextView textView;
     private ImageView buttonSleepTimer;
@@ -147,8 +153,119 @@ public class WebRadioLayout extends RelativeLayout {
         initSpinner();
         initButtonSleepTimer();
 
+        setOnClickListener(v -> togglePanelSize());
+        View panelRoot = findViewById(R.id.WebRadio);
+        if (panelRoot != null) {
+            panelRoot.setOnClickListener(v -> togglePanelSize());
+        }
+        if (textView != null) {
+            textView.setOnClickListener(v -> togglePanelSize());
+        }
+
         startLastActiveRadioStream();
         updateText();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (isExpanded && ev.getAction() == MotionEvent.ACTION_DOWN) {
+            resetCollapseTimer();
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    private void togglePanelSize() {
+        if (locked) return;
+        if (isExpanded) {
+            collapsePanel();
+        } else {
+            expandPanel();
+        }
+        notifyUserInteraction();
+    }
+
+    private void expandPanel() {
+        isExpanded = true;
+        applyPanelSize(true);
+        resetCollapseTimer();
+    }
+
+    private void collapsePanel() {
+        isExpanded = false;
+        collapseDeadlineMs = 0L;
+        handler.removeCallbacks(collapsePanelRunnable);
+        applyPanelSize(false);
+    }
+
+    private void resetCollapseTimer() {
+        collapseDeadlineMs = android.os.SystemClock.elapsedRealtime() + COLLAPSE_DELAY_MS;
+        handler.removeCallbacks(collapsePanelRunnable);
+        handler.postDelayed(collapsePanelRunnable, COLLAPSE_DELAY_MS);
+    }
+
+    private void applyPanelSize(boolean expanded) {
+        android.view.ViewParent parent = getParent();
+        if (parent instanceof android.view.ViewGroup) {
+            android.transition.Transition transition = new android.transition.ChangeBounds();
+            transition.setDuration(250L);
+            android.transition.TransitionManager.beginDelayedTransition(
+                    (android.view.ViewGroup) parent, transition
+            );
+        }
+
+        android.view.ViewGroup.LayoutParams params = getLayoutParams();
+        if (params != null) {
+            params.height = Utility.dpToPx(
+                    context, expanded ? EXPANDED_HEIGHT_DP : COLLAPSED_HEIGHT_DP
+            );
+            setLayoutParams(params);
+        }
+
+        int btnHeight = Utility.dpToPx(context, expanded ? 42 : 30);
+        int btnWidth = Utility.dpToPx(context, expanded ? 46 : 35);
+        int btnWidthLast = Utility.dpToPx(context, expanded ? 40 : 30);
+        float btnTextSize = expanded ? 20f : 16f;
+        int totalButtons = FavoriteRadioStations.getMaxNumEntries();
+        for (int i = 0; i < totalButtons; i++) {
+            int id = switch (i) {
+                case 0 -> R.id.web_radio_button1;
+                case 1 -> R.id.web_radio_button2;
+                case 2 -> R.id.web_radio_button3;
+                case 3 -> R.id.web_radio_button4;
+                case 4 -> R.id.web_radio_button5;
+                case 5 -> R.id.web_radio_button6;
+                default -> 0;
+            };
+            Button btn = findViewById(id);
+            if (btn == null) {
+                continue;
+            }
+            android.view.ViewGroup.LayoutParams btnParams = btn.getLayoutParams();
+            if (btnParams != null) {
+                btnParams.width = (i == 5) ? btnWidthLast : btnWidth;
+                btnParams.height = btnHeight;
+                btn.setLayoutParams(btnParams);
+            }
+            btn.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, btnTextSize);
+        }
+
+        int iconSize = Utility.dpToPx(context, expanded ? 40 : 30);
+        resizeView(volumeMutedIndicator, iconSize, iconSize);
+        resizeView(buttonSleepTimer, iconSize, iconSize);
+
+        if (textView != null) {
+            textView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, expanded ? 22f : 15f);
+        }
+    }
+
+    private void resizeView(View view, int width, int height) {
+        if (view == null) return;
+        android.view.ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params != null) {
+            params.width = width;
+            params.height = height;
+            view.setLayoutParams(params);
+        }
     }
 
     private void initButtonSleepTimer() {
@@ -395,6 +512,15 @@ public class WebRadioLayout extends RelativeLayout {
         super.onAttachedToWindow();
         AppEventBus.addListener(eventListener);
         registerAudioVolumeContentObserver();
+        if (isExpanded) {
+            long remaining = collapseDeadlineMs - android.os.SystemClock.elapsedRealtime();
+            if (remaining <= 0L) {
+                collapsePanel();
+            } else {
+                handler.removeCallbacks(collapsePanelRunnable);
+                handler.postDelayed(collapsePanelRunnable, remaining);
+            }
+        }
     }
 
     private void registerAudioVolumeContentObserver() {
@@ -418,6 +544,7 @@ public class WebRadioLayout extends RelativeLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        handler.removeCallbacks(collapsePanelRunnable);
         AppEventBus.removeListener(eventListener);
         unregisterAudioVolumeContentObserver();
     }
