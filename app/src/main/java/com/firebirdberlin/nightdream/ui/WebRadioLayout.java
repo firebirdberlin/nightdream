@@ -18,11 +18,7 @@
 
 package com.firebirdberlin.nightdream.ui;
 
-import android.content.BroadcastReceiver;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.content.res.TypedArray;
 import android.database.ContentObserver;
 import android.graphics.Color;
 import android.graphics.LightingColorFilter;
@@ -35,7 +31,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
 import android.util.Log;
-import android.view.ContextThemeWrapper;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
@@ -47,12 +42,8 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.content.ContextCompat;
-import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.fragment.app.FragmentManager;
-import androidx.mediarouter.app.MediaRouteButton;
 
-import com.firebirdberlin.nightdream.Config;
 import com.firebirdberlin.nightdream.R;
 import com.firebirdberlin.nightdream.Settings;
 import com.firebirdberlin.nightdream.Utility;
@@ -64,7 +55,6 @@ import com.firebirdberlin.nightdream.events.OnRadioStreamStopped;
 import com.firebirdberlin.nightdream.services.RadioStreamService;
 import com.firebirdberlin.radiostreamapi.models.FavoriteRadioStations;
 import com.firebirdberlin.radiostreamapi.models.RadioStation;
-import com.google.android.gms.cast.framework.CastButtonFactory;
 
 public class WebRadioLayout extends RelativeLayout {
 
@@ -78,13 +68,13 @@ public class WebRadioLayout extends RelativeLayout {
     private boolean isExpanded = false;
     private long collapseDeadlineMs = 0L;
     private final Runnable collapsePanelRunnable = this::collapsePanel;
+    private final WebRadioCastHelper castHelper = new WebRadioCastHelper();
     FavoriteRadioStations stations;
     private TextView textView;
     private ImageView buttonSleepTimer;
     private ImageView volumeMutedIndicator;
     private boolean showConnectingHint = false;
     private ProgressBar spinner;
-    private final Runnable hideConnectingHint = () -> setShowConnectingHint(false);
     private Settings settings;
     private String metaTitle = null;
     private final java.util.function.Consumer<Object> eventListener = event -> {
@@ -109,7 +99,7 @@ public class WebRadioLayout extends RelativeLayout {
     };
     private AudioVolumeContentObserver audioVolumeContentObserver = null;
     private UserInteractionObserver userInteractionObserver;
-    private int currentVolumme = -1;
+    private int currentVolume = -1;
     private int accentColor = -1;
     private int textColor = -1;
     private int maxNumButtons = 0;
@@ -135,23 +125,21 @@ public class WebRadioLayout extends RelativeLayout {
         showRadioStreamDialog(stationIndex);
         return true;
     };
-    private final Runnable resetDefaultText = () -> updateText();
-    private MediaRouteButton mMediaRouteButton;
+    private final Runnable resetDefaultText = this::updateText;
 
     public WebRadioLayout(Context context) {
         super(context);
         this.context = context;
-        init(null);
+        init();
     }
 
     public WebRadioLayout(final Context context, AttributeSet attrs) {
         super(context, attrs);
         this.context = context;
-        init(attrs);
+        init();
     }
 
-    @SuppressWarnings("deprecation")
-    private void init(AttributeSet attrs) {
+    private void init() {
         settings = new Settings(context);
         stations = settings.getFavoriteRadioStations();
 
@@ -160,10 +148,7 @@ public class WebRadioLayout extends RelativeLayout {
         spinner = findViewById(R.id.web_radio_progress_bar);
         textView = findViewById(R.id.web_radio_text_view);
         buttonSleepTimer = findViewById(R.id.web_radio_sleep_timer);
-
-        mMediaRouteButton = findViewById(R.id.web_radio_media_route_button);
-        mMediaRouteButton.setAlwaysVisible(false);
-        CastButtonFactory.setUpMediaRouteButton(context.getApplicationContext(), mMediaRouteButton);
+        castHelper.init(this);
 
         initButtons();
         initVolumeMutedIndicator();
@@ -269,7 +254,7 @@ public class WebRadioLayout extends RelativeLayout {
         int iconSize = Utility.dpToPx(context, expanded ? 40 : 30);
         resizeView(volumeMutedIndicator, iconSize, iconSize);
         resizeView(buttonSleepTimer, iconSize, iconSize);
-        resizeView(mMediaRouteButton, iconSize, iconSize);
+        castHelper.resize(iconSize);
 
         if (textView != null) {
             textView.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, expanded ? 22f : 15f);
@@ -303,10 +288,10 @@ public class WebRadioLayout extends RelativeLayout {
             int newVolume = 0;
             if (isStreamMuted()) {
                 int maxVol = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-                newVolume = (currentVolumme > -1) ? currentVolumme : Math.round((float) maxVol * 0.1f);
-                currentVolumme = -1;
+                newVolume = (currentVolume > -1) ? currentVolume : Math.round((float) maxVol * 0.1f);
+                currentVolume = -1;
             } else {
-                currentVolumme = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+                currentVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
             }
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, newVolume, AudioManager.FLAG_SHOW_UI);
             updateVolumeMutedIndicator();
@@ -504,7 +489,7 @@ public class WebRadioLayout extends RelativeLayout {
         }
 
         if (Utility.hasNetworkConnection(context)) {
-            // is stream was already playing before, don't ask again? (but what if user switched from wifi to 3g since stream start?)
+            // is stream was already playing before, don't ask again? (but what if user switched from Wi-Fi to 3g since stream start?)
             if (Utility.hasFastNetworkConnection(context) || wasAlreadyPlaying) {
                 RadioStreamService.startStream(context, radioStationIndex);
             } else {
@@ -594,24 +579,7 @@ public class WebRadioLayout extends RelativeLayout {
                 drawable.setColorFilter(new PorterDuffColorFilter(accentColor, PorterDuff.Mode.SRC_ATOP));
             }
         }
-        colorWorkaroundForCastIcon(mMediaRouteButton, textColor);
-    }
-
-    private void colorWorkaroundForCastIcon(MediaRouteButton button, int color) {
-        if (button == null) {
-            return;
-        }
-        Context castContext = new ContextThemeWrapper(getContext(), androidx.mediarouter.R.style.Theme_MediaRouter);
-
-        TypedArray a = castContext.obtainStyledAttributes(null, androidx.mediarouter.R.styleable.MediaRouteButton, androidx.mediarouter.R.attr.mediaRouteButtonStyle, 0);
-        Drawable drawable = a.getDrawable(androidx.mediarouter.R.styleable.MediaRouteButton_externalRouteEnabledDrawable);
-        if (drawable == null) {
-            return;
-        }
-        a.recycle();
-        DrawableCompat.setTint(drawable, color);
-        drawable.setState(button.getDrawableState());
-        button.setRemoteIndicatorDrawable(drawable);
+        castHelper.setColor(getContext(), textColor);
     }
 
     private boolean isStreamMuted() {
@@ -620,11 +588,6 @@ public class WebRadioLayout extends RelativeLayout {
             return false;
         }
 
-        /*
-        if (Build.VERSION.SDK_INT >= 23) {
-            return audio.isStreamMute(AudioManager.STREAM_MUSIC);
-        }
-        */
         int currentVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
         return currentVolume == 0;
     }
@@ -679,17 +642,9 @@ public class WebRadioLayout extends RelativeLayout {
     }
 
     private void setShowConnectingHint(boolean showConnectingHint) {
-        setShowConnectingHint(showConnectingHint, false);
-    }
-
-    private void setShowConnectingHint(boolean showConnectingHint, boolean autoHide) {
         this.showConnectingHint = showConnectingHint;
         spinner.setVisibility(showConnectingHint ? View.VISIBLE : View.GONE);
         invalidate();
-
-        if (autoHide) {// hide animation after 10s if anything goes wrong
-            handler.postDelayed(hideConnectingHint, 10000);
-        }
     }
 
     @Override
@@ -733,15 +688,14 @@ public class WebRadioLayout extends RelativeLayout {
     }
 
 
-
     class AudioVolumeContentObserver extends ContentObserver {
 
-        private int previousVolume = -1;
         private boolean wasMuted;
 
         AudioVolumeContentObserver(Context context, Handler handler) {
             super(handler);
             AudioManager audio = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+            int previousVolume = -1;
             if (audio != null) {
                 previousVolume = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
             }
