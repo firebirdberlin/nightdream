@@ -181,6 +181,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
     private String lastStreamTitle = null;
     private final Runnable adFallbackRunnable = () -> {
         icyAdDetector.onFallbackTimeout();
+        updateAdMuteState(false);
         publishCurrentTitle();
     };
     private Bitmap iconRadio;
@@ -265,6 +266,10 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
         public void run() {
             handler.removeCallbacks(fadeIn);
             if (exoPlayer == null) return;
+            if (radioStation != null && radioStation.muteAds && icyAdDetector.isAdActive()) {
+                exoPlayer.setVolume(0.0f);
+                return;
+            }
 
             currentVolume += 0.01f;
             if (currentVolume <= maxVolumePercent / 100.) {
@@ -1082,9 +1087,24 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
             if (delayMs > 0L) {
                 handler.postDelayed(adFallbackRunnable, delayMs);
             }
+            updateAdMuteState(true);
             publishCurrentTitle();
         } else if (wasAd) {
+            updateAdMuteState(false);
             publishCurrentTitle();
+        }
+    }
+
+    private void updateAdMuteState(boolean adActive) {
+        if (exoPlayer == null || radioStation == null || !radioStation.muteAds) {
+            return;
+        }
+        if (adActive) {
+            handler.removeCallbacks(fadeIn);
+            exoPlayer.setVolume(0.0f);
+        } else {
+            float targetVolume = currentVolume > 0.0f ? currentVolume : (maxVolumePercent / 100.0f);
+            exoPlayer.setVolume(targetVolume);
         }
     }
 
@@ -1104,6 +1124,7 @@ public class RadioStreamService extends Service implements HttpStatusCheckTask.A
     private void resetAdState() {
         handler.removeCallbacks(adFallbackRunnable);
         icyAdDetector.reset();
+        updateAdMuteState(false);
         lastStreamTitle = null;
     }
 

@@ -51,6 +51,14 @@
             android:inputType="number" />
 
     </LinearLayout>
+
+    <CheckBox
+        android:id="@+id/radio_stream_mute_ads"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/radio_stream_mute_ads"
+        android:textColor="@color/primary_text_color_selector" />
     <TextView
         android:id="@+id/invalid_url"
         android:layout_width="wrap_content"

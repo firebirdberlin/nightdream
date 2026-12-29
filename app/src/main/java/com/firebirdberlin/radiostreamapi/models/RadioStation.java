@@ -30,6 +30,7 @@ public class RadioStation {
     private static final String JSON_USER_DEFINED_STREAM_URL = "user_defined_stream_URL";
     private static final String JSON_STATUS = "status";
     private static final String JSON_MUTE_DELAY_MILLIS = "muteDelayInMills";
+    private static final String JSON_MUTE_ADS = "muteAds";
     private static final String JSON_FAVICON = "favicon";
     public String uuid;
     public String name;
@@ -40,6 +41,7 @@ public class RadioStation {
     public long bitrate;
     public boolean isUserDefinedStreamUrl = false;
     public long muteDelayInMillis;
+    public boolean muteAds = false;
 
     public static RadioStation fromJson(String json) throws JSONException {
         if (json == null) {
@@ -69,6 +71,7 @@ public class RadioStation {
         } catch (JSONException e) {
             station.muteDelayInMillis = 0L;
         }
+        station.muteAds = jsonStation.optBoolean(JSON_MUTE_ADS, false);
         try {
             station.isUserDefinedStreamUrl = jsonStation.getBoolean(JSON_USER_DEFINED_STREAM_URL);
         } catch (JSONException e) {
@@ -106,6 +109,7 @@ public class RadioStation {
         jsonStation.put(JSON_BITRATE, bitrate);
         jsonStation.put(JSON_USER_DEFINED_STREAM_URL, isUserDefinedStreamUrl);
         jsonStation.put(JSON_MUTE_DELAY_MILLIS, muteDelayInMillis);
+        jsonStation.put(JSON_MUTE_ADS, muteAds);
         //jsonStation.put(JSON_STATUS, isOnline);
         jsonStation.put(JSON_FAVICON, favIcon);
         return jsonStation;

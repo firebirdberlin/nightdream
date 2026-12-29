@@ -28,6 +28,7 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -73,6 +74,7 @@ public class RadioStreamManualInputDialog {
         final EditText inputUrl = v.findViewById(R.id.radio_stream_manual_input_url);
         final EditText inputDescription = v.findViewById(R.id.radio_stream_manual_input_description);
         final EditText inputSecondsToMute = v.findViewById(R.id.radio_stream_manual_input_seconds_to_mute);
+        final CheckBox checkBoxMuteAds = v.findViewById(R.id.radio_stream_mute_ads);
         final ContentLoadingProgressBar progressSpinner = v.findViewById(R.id.radio_stream_manual_input_progress_bar);
         final TextView invalidUrlMessage = v.findViewById(R.id.invalid_url);
 
@@ -89,6 +91,7 @@ public class RadioStreamManualInputDialog {
                         final String description = inputDescription.getText().toString();
                         final String secondsToMuteString = inputSecondsToMute.getText().toString();
                         final int secondsToMute = secondsToMuteString.isEmpty() ? 0 : Integer.valueOf(secondsToMuteString);
+                        final boolean muteAds = checkBoxMuteAds.isChecked();
 
                         final URL url = validateUrlInput(urlString);
                         if (url == null) {
@@ -116,7 +119,8 @@ public class RadioStreamManualInputDialog {
                                         String stationName = getStationName(description, result.description, resultStreamUrl);
                                         int bitrate = (result.bitrateHint != null ? result.bitrateHint : 0);
                                         persistAndDismissDialog(
-                                                (AlertDialog) dialog, listener, stationName, urlString, bitrate, secondsToMute
+                                                (AlertDialog) dialog, listener, stationName,
+                                                urlString, bitrate, secondsToMute, muteAds
                                         );
                                     } else {
                                         showUrlErrorMessage(invalidUrlMessage);
@@ -152,7 +156,8 @@ public class RadioStreamManualInputDialog {
                                         }
 
                                         persistAndDismissDialog(
-                                                (AlertDialog) dialog, listener, name, urlString, bitrate, secondsToMute
+                                                (AlertDialog) dialog, listener, name, urlString,
+                                                bitrate, secondsToMute, muteAds
                                         );
                                     } else {
                                         showUrlErrorMessage(invalidUrlMessage);
@@ -179,6 +184,7 @@ public class RadioStreamManualInputDialog {
         final EditText inputUrl = v.findViewById(R.id.radio_stream_manual_input_url);
         final EditText inputDescription = v.findViewById(R.id.radio_stream_manual_input_description);
         final EditText inputSecondsToMute = v.findViewById(R.id.radio_stream_manual_input_seconds_to_mute);
+        final CheckBox checkBoxMuteAds = v.findViewById(R.id.radio_stream_mute_ads);
         final ContentLoadingProgressBar progressSpinner = v.findViewById(R.id.radio_stream_manual_input_progress_bar);
 
         //RadioStation persistedRadioStation = getPersistedRadioStation();
@@ -190,6 +196,7 @@ public class RadioStreamManualInputDialog {
                         String.valueOf((int) (persistedRadioStation.muteDelayInMillis / 1000))
                 );
             }
+            checkBoxMuteAds.setChecked(persistedRadioStation.muteAds);
         }
 
         // test plain stream url + description
@@ -366,7 +373,8 @@ public class RadioStreamManualInputDialog {
         invalidUrlMessage.setVisibility(View.VISIBLE);
     }
 
-    private RadioStation createRadioStation(String name, String streamUrl, int bitrate, int secondsToMute) {
+    private RadioStation createRadioStation(String name, String streamUrl, int bitrate,
+                                            int secondsToMute, boolean muteAds) {
         RadioStation station = new RadioStation();
         station.uuid = "";
         station.isUserDefinedStreamUrl = true;
@@ -376,14 +384,15 @@ public class RadioStreamManualInputDialog {
         station.bitrate = bitrate;
         station.countryCode = ""; // empty string, otherwise invalid json
         station.muteDelayInMillis = 1000L * secondsToMute;
+        station.muteAds = muteAds;
         return station;
     }
 
     private void persistAndDismissDialog(
             final AlertDialog dialog, RadioStreamDialogListener listener, String name,
-            String urlString, int bitrate, int secondsToMute
+            String urlString, int bitrate, int secondsToMute, boolean muteAds
     ) {
-        RadioStation station = createRadioStation(name, urlString, bitrate, secondsToMute);
+        RadioStation station = createRadioStation(name, urlString, bitrate, secondsToMute, muteAds);
 
         // close dialog
         dialog.dismiss();
