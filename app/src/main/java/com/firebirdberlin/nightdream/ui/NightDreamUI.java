@@ -414,16 +414,20 @@ public class NightDreamUI {
                 resetAlarmClockHideDelay();
                 if (AlarmHandlerService.alarmIsRunning() && !settings.stopAlarmWithSlider) {
                     alarmClock.snooze();
+                    return false;
+                }
+
+                Point size = Utility.getDisplaySize(mContext);
+                if (e.getY() < size.y * 0.25f) {
+                    removeCallbacks(hideBrightnessLevel);
+                    removeCallbacks(hideBrightnessView);
+                    setBrightnessProgress();
+                    brightnessProgress.setVisibility(View.VISIBLE);
+                    setAlpha(brightnessProgress, 1.f, 0);
+                    handler.postDelayed(hideBrightnessLevel, 1000);
                 } else if (alarmClock != null) {
                     alarmClock.enlargeAlarmLabelTemporarily();
                 }
-
-                removeCallbacks(hideBrightnessLevel);
-                removeCallbacks(hideBrightnessView);
-                setBrightnessProgress();
-                brightnessProgress.setVisibility(View.VISIBLE);
-                setAlpha(brightnessProgress, 1.f, 0);
-                handler.postDelayed(hideBrightnessLevel, 1000);
                 return false;
             }
 
