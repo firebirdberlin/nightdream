@@ -65,6 +65,7 @@ public class WebRadioLayout extends RelativeLayout {
     final private Handler handler = new Handler(Looper.getMainLooper());
     private final Context context;
     public boolean locked = false;
+    private boolean hasLargeScreen = false;
     private boolean isExpanded = false;
     private long collapseDeadlineMs = 0L;
     private final Runnable collapsePanelRunnable = this::collapsePanel;
@@ -155,13 +156,18 @@ public class WebRadioLayout extends RelativeLayout {
         initSpinner();
         initButtonSleepTimer();
 
-        setOnClickListener(v -> togglePanelSize());
-        View panelRoot = findViewById(R.id.WebRadio);
-        if (panelRoot != null) {
-            panelRoot.setOnClickListener(v -> togglePanelSize());
-        }
-        if (textView != null) {
-            textView.setOnClickListener(v -> togglePanelSize());
+        hasLargeScreen = Utility.hasLargeScreen(context);
+        if (hasLargeScreen) {
+            applyPanelSize(true);
+        } else {
+            setOnClickListener(v -> togglePanelSize());
+            View panelRoot = findViewById(R.id.WebRadio);
+            if (panelRoot != null) {
+                panelRoot.setOnClickListener(v -> togglePanelSize());
+            }
+            if (textView != null) {
+                textView.setOnClickListener(v -> togglePanelSize());
+            }
         }
 
         startLastActiveRadioStream();
@@ -177,7 +183,7 @@ public class WebRadioLayout extends RelativeLayout {
     }
 
     private void togglePanelSize() {
-        if (locked) return;
+        if (locked || hasLargeScreen) return;
         if (isExpanded) {
             collapsePanel();
         } else {
@@ -206,13 +212,15 @@ public class WebRadioLayout extends RelativeLayout {
     }
 
     private void applyPanelSize(boolean expanded) {
-        android.view.ViewParent parent = getParent();
-        if (parent instanceof android.view.ViewGroup) {
-            android.transition.Transition transition = new android.transition.ChangeBounds();
-            transition.setDuration(250L);
-            android.transition.TransitionManager.beginDelayedTransition(
-                    (android.view.ViewGroup) parent, transition
-            );
+        if (!hasLargeScreen) {
+            android.view.ViewParent parent = getParent();
+            if (parent instanceof android.view.ViewGroup) {
+                android.transition.Transition transition = new android.transition.ChangeBounds();
+                transition.setDuration(250L);
+                android.transition.TransitionManager.beginDelayedTransition(
+                        (android.view.ViewGroup) parent, transition
+                );
+            }
         }
 
         android.view.ViewGroup.LayoutParams params = getLayoutParams();
@@ -515,7 +523,9 @@ public class WebRadioLayout extends RelativeLayout {
         super.onAttachedToWindow();
         AppEventBus.addListener(eventListener);
         registerAudioVolumeContentObserver();
-        if (isExpanded) {
+        if (hasLargeScreen) {
+            applyPanelSize(true);
+        } else if (isExpanded) {
             long remaining = collapseDeadlineMs - android.os.SystemClock.elapsedRealtime();
             if (remaining <= 0L) {
                 collapsePanel();
