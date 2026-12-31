@@ -333,7 +333,14 @@ It is currently not possible to select any other color .
 
 ### Image
 
-Shows an image as background.
+Choose **Image** to use a single photo as the clock background.
+
+<!--
+preferences_background.xml opens the pickers in PreferencesFragment. pickMedia copies one
+image via Utility.copyToDirectory. pickBackgroundImages delegates to ImageCopyService.copyImages.
+Settings.getBackgroundMode applies device and purchase restrictions. NightDreamUI.onResume
+reloads the selection in initBackground using loadBackgroundImageFiles for both modes.
+-->
 
 #### Are animated gifs displayed?
 
@@ -343,16 +350,14 @@ Yes, since version 2.10.18.
 
 #### Which pictures are shown in the slideshow
 
-The app shows all images in JPG and PNG format.
-Videos or images in any other format are not displayed.
-It is currently not possible to select individual images for the slideshow.
+The slideshow uses the images you select, such as JPG and PNG files.
 
 #### How can I select images
 
-For Android Lollipop (version 5.0) and above a folder can be selected for displaying images.
-It is currently not possible to select individual images for the slide show.
-It is recommended to create your own folder and copy the images you like for the slide show into this folder.
-For Android Versions below Lollipop the device's photo directory is selected automatically.
+Tap **Select images** and choose one or more images in the system file picker.
+Wait for the app to finish copying them before selecting another set.
+If **Image change every** is disabled and you see an upgrade offer, the slideshow is locked.
+You can still use **Image** for a single photo.
 
 #### The slide show appears with a delay at app startup
 
@@ -366,9 +371,7 @@ It is currently not possible access to any cloud storage.
 
 #### Only a black screen is displayed
 
-Please check if there are pictures in JPG format on the device.
-The option * Hide the background image in night mode * may be activated.
-If so, a black background is shown instead of a slideshow during the night.
+To keep your photo or slideshow visible at night, turn off **Hide** in the background settings.
 
 #### EXIF information is not displayed
 
