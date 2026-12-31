@@ -113,7 +113,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         }
     };
 
-    public static final String TAG = "PreferencesFragment";
+    private static final String TAG = PreferencesFragment.class.getSimpleName();
     public static final String PREFS_KEY = "NightDream preferences";
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Vector<AlertDialog> dialogs = new Vector<>();
@@ -321,7 +321,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     // We use OpenMultipleDocuments instead of PickMultipleVisualMedia to allow "select all" and access to the exif location
     private final ActivityResultLauncher<String[]> pickBackgroundImages =
             registerForActivityResult(new ActivityResultContracts.OpenMultipleDocuments(), uris -> {
-                if (uris != null && !uris.isEmpty()) {
+                if (!Utility.isEmpty(uris) && canSelectSlideshowImages()) {
                     Log.d("OpenMultipleDocuments", "Number of items selected: " + uris.size());
                     File directory = new File(mContext.getFilesDir() + "/backgroundImages");
                     Utility.prepareDirectory(directory);
@@ -360,12 +360,20 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             });
 
 
+    static boolean canSelectSlideshowImages(boolean purchased, boolean bound, boolean running) {
+        return purchased && bound && !running;
+    }
+
+    private boolean canSelectSlideshowImages() {
+        Boolean running = CopyImagesDataHolder.getInstance().getImageCopyServiceStatus().getValue();
+        return canSelectSlideshowImages(isPurchased(PurchaseManager.ITEM_WEATHER_DATA),
+                bound, Boolean.TRUE.equals(running));
+    }
+
     private void updateChooseDirectoryEnabledState() {
         Preference chooseDirectory = findPreference("chooseDirectoryBackgroundImage");
         if (chooseDirectory != null) {
-            Boolean isRunning = CopyImagesDataHolder.getInstance().getImageCopyServiceStatus().getValue();
-            boolean running = (isRunning != null && isRunning);
-            chooseDirectory.setEnabled(bound && !running);
+            chooseDirectory.setEnabled(canSelectSlideshowImages());
         }
     }
 
@@ -654,6 +662,23 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        Preference chooseDirectory = findPreference("chooseDirectoryBackgroundImage");
+        if (chooseDirectory != null) {
+            CopyImagesDataHolder progress = CopyImagesDataHolder.getInstance();
+            LifecycleOwner owner = getViewLifecycleOwner();
+            progress.getImageCopyServiceStatus().observe(owner, running -> {
+                updateChooseDirectoryEnabledState();
+                if (!Boolean.TRUE.equals(running)) {
+                    chooseDirectory.setSummary("");
+                }
+            });
+            progress.getImageProcessed().observe(owner, processed -> {
+                if (Boolean.TRUE.equals(progress.getImageCopyServiceStatus().getValue())) {
+                    chooseDirectory.setSummary(getString(R.string.copy_images, processed,
+                            progress.getImageUriSize().getValue()));
+                }
+            });
+        }
         view.post(() -> {
             final RecyclerView recyclerView = getListView();
             if (recyclerView != null) {
@@ -711,22 +736,6 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
             }
             Preference chooseDirectory = findPreference("chooseDirectoryBackgroundImage");
             if (chooseDirectory != null) {
-                updateChooseDirectoryEnabledState();
-
-                CopyImagesDataHolder.getInstance().getImageCopyServiceStatus().observe(this, serviceStatus-> {
-                    Log.d(TAG,"serviceStatus: "+serviceStatus);
-                    if (serviceStatus) {
-                        CopyImagesDataHolder.getInstance().getImageProcessed().observe(this, imageProcessed -> {
-                            chooseDirectory.setSummary(getString(R.string.copy_images, imageProcessed, CopyImagesDataHolder.getInstance().getImageUriSize().getValue()));
-                            chooseDirectory.setEnabled(false);
-                        });
-                    }
-                    else {
-                        chooseDirectory.setSummary("");
-                        updateChooseDirectoryEnabledState();
-                    }
-                });
-
                 chooseDirectory.setOnPreferenceClickListener(preference -> {
                     if (com.firebirdberlin.nightdream.BuildConfig.ENABLE_MEDIA_LOCATION && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         if (ContextCompat.checkSelfPermission(mContext, Manifest.permission.ACCESS_MEDIA_LOCATION)
@@ -1043,7 +1052,7 @@ public class PreferencesFragment extends PreferenceFragmentCompat {
         enablePreference("backgroundImageMoveIn", shallEnable);
         enablePreference("backgroundImageZoomIn", shallEnable);
         enablePreference("backgroundMovein", shallEnable);
-        enablePreference("chooseDirectoryBackgroundImage", shallEnable);
+        updateChooseDirectoryEnabledState();
         enablePreference("hideBackgroundImage", shallEnable);
         enablePreference("slideshowStyle", shallEnable);
     }

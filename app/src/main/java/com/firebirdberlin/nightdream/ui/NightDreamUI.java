@@ -765,9 +765,27 @@ public class NightDreamUI {
         initLightSensor();
     }
 
-    private void initBackground() {
-        if (mode == 0) return;
+    static boolean shouldHideBackground(int mode, boolean hideInNightMode) {
+        return mode == 0 && hideInNightMode;
+    }
 
+    private void hideBackground() {
+        removeCallbacks(backgroundChange);
+        parentLayout.removeCallbacks(initSlideshowBackground);
+        backgroundBurnInHelper.stop();
+        for (ImageView view : backgroundImages) {
+            view.setImageDrawable(colorBlack);
+        }
+        exifLayoutContainer.setVisibility(View.GONE);
+    }
+
+    private void initBackground() {
+        if (shouldHideBackground(mode, settings.hideBackgroundImage)) {
+            hideBackground();
+            return;
+        }
+
+        parentLayout.removeCallbacks(initSlideshowBackground);
         updateThemeOverlays();
 
         preloadBackgroundImage = null;
@@ -894,11 +912,10 @@ public class NightDreamUI {
             }
         }
 
-        int modeBg = settings.getBackgroundMode();
-        boolean isImageMode = (modeBg == Settings.BACKGROUND_IMAGE || modeBg == Settings.BACKGROUND_SLIDESHOW)
-                && !(mode == 0 && settings.hideBackgroundImage)
-                && !Utility.isLowRamDevice(mContext);
-        boolean isZoomInActive = (modeBg == Settings.BACKGROUND_SLIDESHOW && settings.background_zoomin);
+        boolean isImageMode = backgroundMode == Settings.BACKGROUND_IMAGE
+                || backgroundMode == Settings.BACKGROUND_SLIDESHOW;
+        boolean isZoomInActive = backgroundMode == Settings.BACKGROUND_SLIDESHOW
+                && settings.background_zoomin;
         if (isImageMode) {
             backgroundBurnInHelper.start(backgroundImages[activeBackgroundImage], isZoomInActive);
         } else {
@@ -1360,6 +1377,7 @@ public class NightDreamUI {
         removeCallbacks(initClockLayout);
         removeCallbacks(fadeClock);
         removeCallbacks(backgroundChange);
+        parentLayout.removeCallbacks(initSlideshowBackground);
         removeCallbacks(zoomIn);
     }
 
@@ -1395,7 +1413,8 @@ public class NightDreamUI {
             backgroundBurnInHelper.onConfigurationChanged(
                     backgroundImages[activeBackgroundImage], isZoomInActive
             );
-            if (settings.getBackgroundMode() == Settings.BACKGROUND_SLIDESHOW) {
+            if (settings.getBackgroundMode() == Settings.BACKGROUND_SLIDESHOW
+                    && !shouldHideBackground(mode, settings.hideBackgroundImage)) {
                 postBackgroundImageChange();
             }
         };
@@ -1686,10 +1705,7 @@ public class NightDreamUI {
             if (settings.muteRinger) AudioManage.setRingerModeSilent();
             setColor();
             if (settings.hideBackgroundImage) {
-                backgroundImages[activeBackgroundImage].setImageDrawable(colorBlack);
-                exifLayoutContainer.setVisibility(View.GONE);
-                removeCallbacks(backgroundChange);
-                backgroundBurnInHelper.stop();
+                hideBackground();
             }
         } else if ((new_mode != 0) && (current_mode == 0)) {
             restoreRingerMode();
