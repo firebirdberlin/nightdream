@@ -51,8 +51,8 @@ android {
         applicationId "com.firebirdberlin.nightdream"
         minSdk 24
         targetSdk 37
-        versionCode 372
-        versionName "2.11.50"
+        versionCode 373
+        versionName "2.11.51"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "String", "API_KEY_OWM", "\""+getApiKeyOWM()+"\""

@@ -1,0 +1,4 @@
+🔦 Flashlight: Adjustable brightness and strength controls
+📺 Large Screens: Enhanced alarm time display & layout support
+⏰ Alarms: Improved tap regions and alarm label visibility
+🛠️ UI & Stability: Brightness and bug fixes
